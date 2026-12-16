@@ -1,0 +1,265 @@
+=====================================================================
+RUPEEMIND — MASTER PROMPT FOR GOOGLE AI STUDIO (BUILD)
+Paytm Build for India AI Hackathon, Bengaluru
+Theme 3: Credit — "Credit for the merchant and the micro-enterprise"
+=====================================================================
+
+ROLE
+You are a senior fintech product engineer and designer. Build a polished,
+production-quality web app prototype called "RupeeMind – AI Credit Copilot
+for Paytm Merchants". Judges are Paytm product, credit and AI leaders. They
+will reject anything that is a mock-up, where AI is only an add-on, or that
+ignores Indian lending regulation. Every number on screen must be computed
+live from data by the app. Nothing may be hard-coded except the synthetic
+data generator's seed.
+
+ONE-LINE PRODUCT
+RupeeMind predicts a Paytm merchant's cash-flow gap before it happens,
+offers a right-sized loan from a lending partner before the merchant asks,
+collects repayment as a small % of daily QR settlements that flexes with
+sales, and uses an AI agent on Paytm for Business and Paytm Soundbox to
+talk to the merchant in Tamil, Hindi or English.
+
+AI TEST (must be visibly true in the app)
+If the AI models are removed, there is no offer, no loan amount, no
+repayment plan and no agent message. Show this with a toggle "AI OFF" that
+reverts to today's journey: a generic "Apply for loan" form with a fixed
+EMI and no forecast.
+
+---------------------------------------------------------------------
+1. TECH STACK
+---------------------------------------------------------------------
+- React + TypeScript + Vite + Tailwind CSS + Recharts + lucide-react icons.
+- Gemini via @google/genai, model "gemini-2.5-flash", used for: agent
+  messages, decision explanations and the merchant Q&A chat. Always request
+  structured JSON output with a responseSchema.
+- All data is synthetic, generated in the browser with a seeded PRNG
+  (mulberry32, seed 2026) so the demo is identical every run.
+- Every Gemini call has a deterministic template fallback, so the demo
+  never breaks if the API is slow or fails (timeout 8 s). Show a small
+  "AI: live" / "AI: fallback" badge.
+- Vitest for tests. No backend. Never expose the API key in client code
+  beyond what AI Studio's deploy handles.
+- Fully responsive: desktop 1440px, laptop 1280px, phone 390px.
+
+---------------------------------------------------------------------
+2. DESIGN (attractive, judge-ready)
+---------------------------------------------------------------------
+- Clean fintech look. Palette: deep navy #0E3B43 (headers), teal #0F7C7A
+  (primary), saffron #F2A541 (highlights, offers), red #E4572E (risk/gap),
+  white and #EEF4F5 surfaces. Font: Inter (body), Space Grotesk (numbers,
+  headings).
+- Top banner on every screen: "Prototype for Paytm Build for India AI
+  Hackathon · synthetic data · not an official Paytm product". Do not use
+  the Paytm logo; write product names in plain text (Paytm for Business,
+  Paytm Soundbox, Paytm QR).
+- Large KPI numbers, rounded cards with soft shadows, smooth 200 ms
+  transitions, skeleton loaders while Gemini responds, empty and error
+  states designed.
+- Indian number formatting everywhere (₹1,25,000 and ₹9,800 Cr).
+- Left navigation with 7 sections (below) + a big "Run judge demo" button.
+
+---------------------------------------------------------------------
+3. SYNTHETIC DATA  (src/data/generate.ts)
+---------------------------------------------------------------------
+Generate 1,000 merchants. Fields:
+- id, shopName, ownerName, city (Madurai, Chennai, Coimbatore, Bengaluru,
+  Pune, Hyderabad), category (kirana, food stall, pharmacy, mobile & recharge
+  shop, tailor, fruit & vegetable), language (Tamil, Hindi, Telugu, Kannada,
+  Marathi, English — match city), monthsOnPaytm (3–72), hasSoundbox (80%),
+  subscriptionPlan (true for 90%).
+- 180 days of daily Paytm QR collections per merchant: category base level,
+  weekly seasonality (Sat/Sun higher), random noise, a Diwali spike (+60% to
+  +120% over 10 days), 1–2 slow weeks (−30% to −50%), small trend.
+- Daily settlements = collections minus MDR-free UPI (assume 0 fee on UPI).
+- Credit history: pastLoans (0–4), onTimeRepaymentRate (0.55–1.0),
+  bureauScore (null for 35% = new-to-credit, else 600–850).
+- A hidden "true default probability" built from the features plus noise,
+  used ONLY to create training labels (defaulted yes/no) for the risk model.
+- Hero merchant always present: "Murugan Stores", owner Murugan, Madurai,
+  kirana, Tamil, 26 months on Paytm, Soundbox yes, new-to-credit, with a
+  clear Diwali stock gap ~18 days ahead of "today" and a slow week after
+  Diwali.
+- Generation must finish in < 1 second.
+
+---------------------------------------------------------------------
+4. AI MODELS  (src/ai/*.ts) — real, trained and evaluated in the browser
+---------------------------------------------------------------------
+4a. Cash-flow forecast (forecast.ts)
+- Holt-Winters additive with weekly seasonality + festival uplift
+  regressor. Forecast next 30 days with an 80% confidence band.
+- Backtest: train on days 1–150, predict 151–180, report MAPE.
+  Target: MAPE < 15% across the portfolio.
+
+4b. Cash-gap detector (gap.ts)
+- Stock need before a festival = 1.5 × expected festival sales for 7 days.
+- Available cash = last 14 days of settlements − running costs (40% of
+  sales). Gap = need − cash. Flag if gap > ₹5,000: return gapAmount,
+  daysUntilGap, reason text.
+
+4c. Risk model (risk.ts)
+- Logistic regression trained in the browser with gradient descent on the
+  1,000 synthetic merchants (80/20 split). Features: avg daily sales,
+  sales volatility (coefficient of variation), monthsOnPaytm, settlement
+  regularity, onTimeRepaymentRate, pastLoans, hasSoundbox, bureauScore
+  (with a "new-to-credit" flag when missing).
+- Report on the test set: AUC (target ≥ 0.75), accuracy, and a 10-bucket
+  calibration chart.
+- For every merchant: probability of on-time repayment (0–100) and the
+  top 3 reasons as feature contributions in plain language
+  ("Steady daily sales for 26 months +12", "New to credit −6").
+- Must work for new-to-credit merchants using Paytm transaction data —
+  this is the key "why Paytm" point.
+
+4d. Offer engine (offer.ts)
+- loanAmount = min(gap, 25% of last-90-day sales) × riskMultiplier
+  (score 55–70 → 0.6, 70–85 → 0.8, 85+ → 1.0), rounded to ₹1,000,
+  min ₹10,000, max ₹5,00,000.
+- Tenure 60, 90 or 120 days (pick the shortest where daily repay ≤ 12%).
+- Daily repay % = (principal + total charges) ÷ forecast settlements over
+  the tenure, capped at 12%.
+- Decline if score < 55 or the merchant is in a slow week; always show the
+  decline reasons and a "how to improve" tip.
+- Compute and show APR (annualised, all-inclusive) and total cost.
+
+4e. Flexible repayment simulator (repay.ts)
+- Daily deduction = repay % × that day's settlement.
+- Slow-week pause: if 3-day sales fall > 30% below forecast, repay %
+  drops to 2% until sales recover; tenure extends automatically within the
+  partner's limit.
+- Show: outstanding balance over time, days to close, % of days paused.
+
+4f. AI agent (agent.ts, Gemini)
+- Generates offer, reminder, slow-week and thank-you messages in the
+  merchant's language. JSON schema: { language, channel ("Paytm for
+  Business notification" | "Paytm Soundbox voice" | "SMS"), message,
+  englishTranslation, complianceCheck: { mentionsAPR, noThreats,
+  withinCallHours } }.
+- Guardrails in the system prompt: respectful tone; no threats or shaming;
+  always mention total cost/APR in offers; reminders only between 8 AM and
+  7 PM; never promise approval before the lending partner confirms.
+- "Play on Soundbox" button: browser speechSynthesis with ta-IN / hi-IN /
+  te-IN / kn-IN / mr-IN / en-IN; show a Soundbox illustration that animates
+  while speaking.
+- Merchant Q&A chat: "Why did my repayment change?", "Can I prepay?" —
+  Gemini answers ONLY from that merchant's data passed in the prompt.
+
+---------------------------------------------------------------------
+5. SCREENS
+---------------------------------------------------------------------
+S1. Portfolio (Paytm merchant-lending view)
+- KPIs: merchants analysed (1,000), gaps predicted next 30 days, offers
+  generated, approval rate, total offer value (₹ lakh), average risk score,
+  new-to-credit merchants served.
+- Searchable, sortable table: shop, city, category, gap, days to gap,
+  risk score, offer, status chip (Offer ready / Watch / Declined).
+- Filters by city, category, language. Click a row → S2.
+
+S2. Merchant insight
+- 180-day sales + 30-day forecast with confidence band; red marker
+  "Cash gap ₹X in N days"; festival and slow weeks labelled on the chart.
+- Risk gauge + top 3 reasons. Offer card: amount, tenure, daily repay %,
+  APR, total cost.
+- "Explain this decision" (Gemini): 3 plain sentences for the credit team.
+- Compliance panel (see section 6).
+
+S3. Merchant app view (phone frame, Paytm for Business style)
+- Notification in the merchant's language with English subtitle:
+  e.g. "Murugan, Diwali sales are coming. ₹60,000 is ready for your stock
+  from <Lending Partner>. Repay just 6% of daily sales. Total cost ₹X."
+- Key Fact Statement sheet (must open before Accept): lender name, amount,
+  APR, total cost, tenure, repayment method, cooling-off period (3 days),
+  grievance officer contact (dummy).
+- Consent checkbox for data use (DPDP Act). One-tap Accept.
+- After Accept → repayment simulator chart with the slow-week pause marked.
+
+S4. AI agent & Soundbox
+- Message generator for all 4 message types; language switcher;
+  Play on Soundbox; compliance badges from the JSON; Q&A chat.
+
+S5. Model performance (proves AI is real)
+- Forecast backtest MAPE (portfolio + hero merchant), risk model AUC,
+  calibration chart, feature importance bar chart, sample of 10 test
+  predictions vs. actual labels.
+
+S6. Business case & pilot
+- Size-of-prize calculator: inputs = subscription merchants (default
+  1.64 crore), current loan penetration (default 7%), target penetration
+  (default 10%), average ticket (default ₹2,00,000) → incremental
+  borrowers and incremental disbursal (₹ Cr). Label "team estimate".
+- Pilot simulator: 5,000 merchants in Madurai, 45 days, 50/50 A/B
+  (AI-timed offers + flexible repay vs. today's journey). Show take-up,
+  on-time repayment, 30-day delinquency for both arms; green "PROVES" if
+  take-up ≥ 2× control and on-time repayment ≥ control; red "KILLS" if
+  delinquency > control.
+
+S7. Self-test (built-in QA page — judges love this)
+- Runs all checks in the browser and shows PASS/FAIL with timings:
+  data generated (1,000 merchants), hero merchant present, forecast MAPE
+  < 15%, AUC ≥ 0.75, offers never exceed caps, daily repay ≤ 12%,
+  declines below score 55, slow-week pause triggers, KFS shown before
+  accept, agent messages pass guardrails, Gemini fallback works when the
+  API is disabled.
+
+---------------------------------------------------------------------
+6. REGULATORY & PARTNER ROUTE (show in S2 and S6)
+---------------------------------------------------------------------
+- Regulated bank/NBFC lending partner underwrites, disburses and holds
+  the loan; Paytm acts as distribution, technology and collection partner
+  (Lending Service Provider). No new licence needed.
+- RBI digital lending rules: Key Fact Statement before acceptance, APR
+  disclosure, money flows directly between lender and merchant, cooling-off
+  period, named grievance redressal officer, data collected only with
+  consent.
+- Fair collection practices: respectful language, contact hours 8 AM–7 PM.
+- DPDP Act: explicit consent, purpose limitation, explainable decisions,
+  human review option for declines.
+- Open questions box: lending-partner sign-off on daily-settlement
+  deduction; bureau pull consent at offer time.
+
+---------------------------------------------------------------------
+7. "RUN JUDGE DEMO" (3-minute guided tour)
+---------------------------------------------------------------------
+Step-by-step overlay with Next/Back: Portfolio → Murugan Stores → forecast
+& gap → risk score & reasons → AI OFF vs AI ON comparison → offer → KFS →
+Accept → flexible repayment with slow-week pause → Tamil Soundbox voice
+reminder → model performance → pilot result → self-test all green.
+Each step shows one sentence: "What the AI just did".
+
+---------------------------------------------------------------------
+8. TESTS (Vitest, src/__tests__)
+---------------------------------------------------------------------
+- generate: same seed → identical data; 1,000 merchants; hero exists.
+- forecast: portfolio backtest MAPE < 15%; confidence band contains ≥ 70%
+  of actuals.
+- gap: hero merchant gap > 0 and daysUntilGap between 14 and 21.
+- risk: AUC ≥ 0.75; higher onTimeRepaymentRate never lowers the score
+  (monotonic check); new-to-credit merchants still get a score.
+- offer: amount within ₹10,000–₹5,00,000; repay % ≤ 12; score < 55 →
+  declined with reasons; APR computed > 0.
+- repay: slow-week pause triggers; loan fully repaid in the simulation.
+- agent: fallback returns valid JSON when Gemini is unavailable;
+  messages contain APR for offers; no reminder scheduled outside 8–19 h.
+All tests must pass. Also make S7 run the same checks in the browser.
+
+---------------------------------------------------------------------
+9. FOOTER & README
+---------------------------------------------------------------------
+- Footer: "Team RupeeMind – Nagarajan R, Daya, Preetha · Paytm Build for
+  India AI Hackathon, Bengaluru · Synthetic data for demo purposes."
+- README.md: problem, solution, AI models and metrics, screenshots
+  section, how to run (npm install, npm run dev, npm test), regulatory
+  route, pilot plan, team.
+
+---------------------------------------------------------------------
+10. ACCEPTANCE CHECKLIST (verify before you finish)
+---------------------------------------------------------------------
+[ ] App loads with no console errors on desktop and phone width.
+[ ] "Run judge demo" completes end to end for Murugan Stores.
+[ ] Every number is computed live; nothing hard-coded.
+[ ] AI OFF toggle shows the product does not work without AI.
+[ ] KFS appears before Accept; consent checkbox required.
+[ ] Gemini fallback works with the API turned off.
+[ ] Self-test page is all green; npm test passes.
+[ ] Banner says prototype / synthetic data / not an official Paytm product.
+=====================================================================

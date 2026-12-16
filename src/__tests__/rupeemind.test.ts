@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SEED, generateMerchants } from '../data/generate.ts';
+import { forecastMerchant, summarizePortfolioBacktest } from '../ai/forecast.ts';
+import { detectCashGap } from '../ai/gap.ts';
+import { predictRisk, trainRiskModel } from '../ai/risk.ts';
+import { buildOffer } from '../ai/offer.ts';
+import { simulateFlexibleRepayment } from '../ai/repay.ts';
+import { generateAgentMessage } from '../ai/agent.ts';
+import { runPortfolioPipeline } from '../ai/pipeline.ts';
+
+describe('RupeeMind core AI pipeline', () => {
+  const merchants = generateMerchants(DEFAULT_SEED, 1000);
+  const pipeline = runPortfolioPipeline(DEFAULT_SEED, 1000);
+
+  it('generate: same seed produces identical data, 1,000 merchants, and hero exists', () => {
+    const second = generateMerchants(DEFAULT_SEED, 1000);
+    expect(merchants.length).toBe(1000);
+    expect(merchants[0].shopName).toBe('Murugan Stores');
+    expect(merchants[0].city).toBe('Madurai');
+    expect(merchants[0].language).toBe('Tamil');
+    expect(merchants[0].bureauScore).toBeNull();
+    expect(merchants[0].dailyCollections).toEqual(second[0].dailyCollections);
+    expect(merchants[42].id).toBe(second[42].id);
+    expect(merchants[42].dailySettlements).toEqual(second[42].dailySettlements);
+  });
+
+  it('forecast: portfolio backtest MAPE < 15% and 80% CI covers >= 70% of actuals', () => {
+    const forecasts = merchants.map((m) => forecastMerchant(m, 30));
+    const summary = summarizePortfolioBacktest(forecasts);
+    expect(summary.avgMape).toBeLessThan(15);
+    expect(summary.coveragePct).toBeGreaterThanOrEqual(70);
+  });
+
+  it('gap: hero merchant has gap > 0 and daysUntilGap between 14 and 21', () => {
+    const heroGap = pipeline.hero.gap;
+    expect(heroGap.hasGap).toBe(true);
+    expect(heroGap.gapAmount).toBeGreaterThan(0);
+    expect(heroGap.daysUntilGap).toBeGreaterThanOrEqual(14);
+    expect(heroGap.daysUntilGap).toBeLessThanOrEqual(21);
+  });
+
+  it('gap: flagged share across 1,000 merchants is realistic (20%–45%)', () => {
+    const flagged = pipeline.analyses.filter((a) => a.gap.hasGap);
+    const sharePct = (flagged.length / pipeline.analyses.length) * 100;
+    expect(sharePct).toBeGreaterThanOrEqual(20);
+    expect(sharePct).toBeLessThanOrEqual(45);
+    // Pharmacy & tailor do not receive festival bulk-stock surge flags
+    const nonStockFlagged = flagged.filter(
+      (a) => a.merchant.category === 'pharmacy' || a.merchant.category === 'tailor'
+    );
+    expect(nonStockFlagged.length).toBe(0);
+  });
+
+  it('risk: AUC >= 0.75, monotonic onTimeRepaymentRate, new-to-credit scored', () => {
+    const model = trainRiskModel(merchants);
+    expect(model.auc).toBeGreaterThanOrEqual(0.75);
+    expect(model.monotonicOnTimePassed).toBe(true);
+
+    const low = { ...merchants[0], onTimeRepaymentRate: 0.6 };
+    const high = { ...merchants[0], onTimeRepaymentRate: 0.98 };
+    const predLow = predictRisk(low, model);
+    const predHigh = predictRisk(high, model);
+    expect(predHigh.score).toBeGreaterThanOrEqual(predLow.score);
+
+    const ntcMerchants = merchants.filter((m) => m.bureauScore === null);
+    expect(ntcMerchants.length).toBeGreaterThan(200);
+    const ntcPred = predictRisk(ntcMerchants[0], model);
+    expect(ntcPred.score).toBeGreaterThan(0);
+    expect(ntcPred.score).toBeLessThanOrEqual(100);
+    expect(ntcPred.isNewToCredit).toBe(true);
+  });
+
+  it('offer: amount within ₹10,000–₹5,00,000, repay <= 12%, score < 55 declined, APR > 0', () => {
+    for (const a of pipeline.analyses) {
+      if (a.offer.eligible) {
+        expect(a.offer.loanAmount).toBeGreaterThanOrEqual(10000);
+        expect(a.offer.loanAmount).toBeLessThanOrEqual(500000);
+        expect(a.offer.dailyRepayPct).toBeLessThanOrEqual(12);
+        expect(a.offer.apr).toBeGreaterThan(0);
+      }
+      if (a.risk.score < 55) {
+        expect(a.offer.eligible).toBe(false);
+        expect(a.offer.status).toBe('Declined');
+        expect(a.offer.declineReasons.length).toBeGreaterThan(0);
+      }
+    }
+
+    // Explicit synthetic low-score check
+    const heroLowScore = { ...pipeline.hero.risk, score: 42 };
+    const declined = buildOffer(pipeline.hero.merchant, pipeline.hero.forecast, pipeline.hero.gap, heroLowScore);
+    expect(declined.status).toBe('Declined');
+    expect(declined.declineReasons.length).toBeGreaterThan(0);
+  });
+
+  it('repay: slow-week pause triggers and hero loan is fully repaid', () => {
+    const heroSim = simulateFlexibleRepayment(pipeline.hero.merchant, pipeline.hero.forecast, pipeline.hero.offer);
+    expect(heroSim).not.toBeNull();
+    expect(heroSim!.daysPaused).toBeGreaterThan(0);
+    expect(heroSim!.fullyRepaid).toBe(true);
+    expect(heroSim!.schedule.some((d) => d.paused && d.repayPct === 2)).toBe(true);
+  });
+
+  it('agent: fallback returns valid JSON, offer mentions APR, reminders inside 8-19h', async () => {
+    const offerMsg = await generateAgentMessage(pipeline.hero, 'offer', 'Tamil', { disableApi: true });
+    expect(offerMsg.source).toBe('fallback');
+    expect(offerMsg.language).toBe('Tamil');
+    expect(offerMsg.message.length).toBeGreaterThan(20);
+    expect(offerMsg.englishTranslation).toMatch(/APR|%/i);
+    expect(offerMsg.complianceCheck.mentionsAPR).toBe(true);
+    expect(offerMsg.complianceCheck.noThreats).toBe(true);
+    expect(offerMsg.complianceCheck.withinCallHours).toBe(true);
+
+    const reminderMsg = await generateAgentMessage(pipeline.hero, 'reminder', 'Hindi', { disableApi: true });
+    expect(reminderMsg.scheduledHour).toBeGreaterThanOrEqual(8);
+    expect(reminderMsg.scheduledHour).toBeLessThanOrEqual(19);
+    expect(reminderMsg.complianceCheck.withinCallHours).toBe(true);
+  });
+
+  it('gap detector matches hero threshold formula', () => {
+    const fc = forecastMerchant(merchants[0], 30);
+    const gap = detectCashGap(merchants[0], fc);
+    expect(gap.stockNeed).toBeGreaterThan(gap.availableCash);
+  });
+});

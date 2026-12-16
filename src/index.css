@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-navy: #0E3B43;
+  --color-teal: #0F7C7A;
+  --color-teal-dark: #0B615F;
+  --color-saffron: #F2A541;
+  --color-risk: #E4572E;
+  --color-surface: #EEF4F5;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #EEF4F5;
+    color: #0E3B43;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes soundwave {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-soundwave-1 {
+  animation: soundwave 0.7s ease-in-out infinite;
+}
+.animate-soundwave-2 {
+  animation: soundwave 0.55s ease-in-out infinite 0.12s;
+}
+.animate-soundwave-3 {
+  animation: soundwave 0.8s ease-in-out infinite 0.24s;
+}
+.animate-soundwave-4 {
+  animation: soundwave 0.6s ease-in-out infinite 0.18s;
+}
+.animate-soundwave-5 {
+  animation: soundwave 0.75s ease-in-out infinite 0.08s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-soundwave-1,
+  .animate-soundwave-2,
+  .animate-soundwave-3,
+  .animate-soundwave-4,
+  .animate-soundwave-5 {
+    animation: none;
+  }
+}

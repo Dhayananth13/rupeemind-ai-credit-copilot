@@ -1,0 +1,6 @@
+{
+  "name": "RupeeMind – AI Credit Copilot for Paytm Merchants",
+  "description": "Predicts Paytm merchant cash-flow gaps, sizes fair working-capital offers from lending partners, flexes daily QR repayments, and speaks Tamil, Hindi, or English via Soundbox.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

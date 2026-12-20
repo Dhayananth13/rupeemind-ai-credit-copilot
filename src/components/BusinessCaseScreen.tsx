@@ -13,6 +13,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import type { PortfolioPipelineResult } from '../ai/pipeline.ts';
 import { formatCrores, formatIndianNumber, formatINR } from '../utils/format.ts';
 import { RegulatoryPanel } from './RegulatoryPanel.tsx';
+import { REWARD_RULES, estimateGrowth } from '../ai/rewards.ts';
 
 interface BusinessCaseScreenProps {
   pipeline: PortfolioPipelineResult;
@@ -26,6 +27,10 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
   const [avgTicketINR, setAvgTicketINR] = useState(200000);
 
   const [distributionFeePct, setDistributionFeePct] = useState(2.0);
+  const [distributors, setDistributors] = useState(1000);
+  const [shopsPerDistributor, setShopsPerDistributor] = useState(40);
+  const [conversionPct, setConversionPct] = useState(20);
+  const growth = estimateGrowth(distributors, shopsPerDistributor, conversionPct);
 
   // Pilot simulator inputs (5,000 merchants in Madurai over Pongal, 45 days, 50/50 A/B)
   const [controlDpdPct, setControlDpdPct] = useState(4.0);
@@ -275,6 +280,87 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
                 <Bar dataKey="RupeeMind" fill="#0F7C7A" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
+      {/* Rewards and two-sided growth */}
+      <section className="rounded-xl border border-[#D4E2E4] bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6EFF0] pb-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0E3B43]">Rewards and two-sided growth</h3>
+            <p className="text-xs text-[#587479]">
+              Reward digital supplier payments and on-time repayment, never borrowing more. Each distributor brings in the shops it supplies.
+            </p>
+          </div>
+          <span className="rounded-md bg-[#FDF4E6] px-2.5 py-1 text-xs font-semibold text-[#9A5F0A]">Team estimate</span>
+        </div>
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <label className="block text-xs font-medium text-[#37555A]">
+                Distributors joining
+                <input type="number" min={0} step={100} value={distributors}
+                  onChange={(e) => setDistributors(Math.max(0, Number(e.target.value) || 0))}
+                  className="mt-1.5 w-full rounded-lg border border-[#C6D8DB] px-3 py-2 text-sm font-medium text-[#0E3B43] tabular-nums" />
+              </label>
+              <label className="block text-xs font-medium text-[#37555A]">
+                Shops per distributor
+                <input type="number" min={0} step={5} value={shopsPerDistributor}
+                  onChange={(e) => setShopsPerDistributor(Math.max(0, Number(e.target.value) || 0))}
+                  className="mt-1.5 w-full rounded-lg border border-[#C6D8DB] px-3 py-2 text-sm font-medium text-[#0E3B43] tabular-nums" />
+              </label>
+              <label className="block text-xs font-medium text-[#37555A]">
+                Shops that start paying via Paytm (%)
+                <input type="number" min={0} max={100} step={5} value={conversionPct}
+                  onChange={(e) => setConversionPct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                  className="mt-1.5 w-full rounded-lg border border-[#C6D8DB] px-3 py-2 text-sm font-medium text-[#0E3B43] tabular-nums" />
+              </label>
+            </div>
+            <div className="overflow-hidden rounded-lg border border-[#E1ECEE]">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F4F8F9] font-medium text-[#4A686D]">
+                  <tr><th className="px-3 py-2">Who</th><th className="px-3 py-2">Rewarded for</th><th className="px-3 py-2">Reward (capped)</th></tr>
+                </thead>
+                <tbody className="divide-y divide-[#E6EFF0] text-[#37555A]">
+                  <tr>
+                    <td className="px-3 py-2 font-medium text-[#0E3B43]">Merchant</td>
+                    <td className="px-3 py-2">Paying suppliers through Paytm (own money or credit, same rate)</td>
+                    <td className="px-3 py-2">{REWARD_RULES.merchantPointsPer100} pt per ₹100, max {REWARD_RULES.merchantMonthlyCap}/month</td>
+                  </tr>
+                  <tr>
+                    <td className="px-3 py-2 font-medium text-[#0E3B43]">Merchant</td>
+                    <td className="px-3 py-2">Repaying on time</td>
+                    <td className="px-3 py-2">Next limit +{REWARD_RULES.onTimeLimitUpPct}%, APR −{REWARD_RULES.onTimeAprCutPct} pts</td>
+                  </tr>
+                  <tr>
+                    <td className="px-3 py-2 font-medium text-[#0E3B43]">Distributor</td>
+                    <td className="px-3 py-2">Being paid by shops through Paytm</td>
+                    <td className="px-3 py-2">{REWARD_RULES.distributorPointsPer100} pt per ₹100, max {formatIndianNumber(REWARD_RULES.distributorMonthlyCap)}/month</td>
+                  </tr>
+                  <tr>
+                    <td className="px-3 py-2 font-medium text-[#0E3B43]">Distributor</td>
+                    <td className="px-3 py-2">Each shop it brings to pay via Paytm</td>
+                    <td className="px-3 py-2">{REWARD_RULES.referralPoints} pts</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] text-[#6B858A]">1 point = ₹{REWARD_RULES.pointValueINR} (illustrative). Funded from Paytm&apos;s marketing budget; replace with actual costs.</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="rounded-xl bg-[#F4F8F9] p-4">
+              <div className="text-xs font-medium text-[#587479]">Shops reached through distributors</div>
+              <div className="mt-1 font-display text-3xl font-semibold text-[#0E3B43] tabular-nums">{formatIndianNumber(growth.shopsReached)}</div>
+              <div className="mt-0.5 text-xs text-[#6B858A]">{formatIndianNumber(growth.newMerchants)} start paying suppliers via Paytm, each a possible RupeeMind borrower</div>
+            </div>
+            <div className="rounded-xl bg-[#0E3B43] p-4 text-white">
+              <div className="text-xs text-[#B7D5D9]">Maximum monthly reward budget</div>
+              <div className="mt-1 font-display text-3xl font-semibold text-[#F2A541] tabular-nums">{formatINR(growth.monthlyRewardBudgetINR)}</div>
+              <div className="mt-0.5 text-xs text-[#B7D5D9]">Worst case, everyone hits the cap · about {formatINR(growth.costPerNewMerchantINR)} per new merchant</div>
+            </div>
           </div>
         </div>
       </section>

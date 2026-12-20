@@ -12,6 +12,7 @@ import {
 import { CheckCircle2, FileText, PauseCircle, Shield, X } from 'lucide-react';
 import { buildFallbackAgentMessage } from '../ai/agent.ts';
 import { splitDistributorPayment } from '../ai/creditline.ts';
+import { REWARD_RULES, distributorRewards, merchantRewards } from '../ai/rewards.ts';
 import type { MerchantAnalysis } from '../types.ts';
 import { formatINR } from '../utils/format.ts';
 import { LegacyLoanForm } from './LegacyLoanForm.tsx';
@@ -256,6 +257,42 @@ export function MerchantAppScreen({
                               ))}
                             </ul>
                           )}
+
+                          {payments.length > 0 && (() => {
+                            const paidTotal = payments.reduce((sum, x) => sum + x.own + x.credit, 0);
+                            const mr = merchantRewards(offer, paidTotal);
+                            const dr = distributorRewards(paidTotal, 0);
+                            return (
+                              <div className="mt-2 space-y-2">
+                                <div className="rounded-md border border-[#F4D9AE] bg-[#FFFBF4] p-2">
+                                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[#9A5F0A]">Your rewards</div>
+                                  <div className="mt-1 flex justify-between">
+                                    <span>Paying suppliers on Paytm</span>
+                                    <span className="font-semibold tabular-nums">
+                                      {mr.points} pts · ₹{mr.cashbackINR}
+                                      {mr.capped ? ' (monthly cap)' : ''}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 text-[#6B4A10]">
+                                    Repay on time → next limit {formatINR(mr.nextLimitIfOnTime)} at {mr.nextAprIfOnTime}% APR
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] text-[#8A6A2A]">
+                                    Same points from own money or credit: we reward paying digitally and repaying on time, not borrowing more.
+                                  </div>
+                                </div>
+                                <div className="rounded-md border border-[#D4E2E4] bg-[#F5F9FA] p-2">
+                                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">Your distributor gets</div>
+                                  <div className="mt-1 flex justify-between">
+                                    <span>Paid through Paytm</span>
+                                    <span className="font-semibold tabular-nums">{dr.points} pts · ₹{dr.cashbackINR}</span>
+                                  </div>
+                                  <div className="mt-0.5 text-[#37555A]">
+                                    +{REWARD_RULES.referralPoints} pts for every shop they bring to pay them on Paytm
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
 
                           <p className="mt-2 text-[11px] leading-relaxed text-[#587479]">
                             Pay in full or in parts. Interest runs only on credit used, and repayment as a share of daily sales frees the limit again.

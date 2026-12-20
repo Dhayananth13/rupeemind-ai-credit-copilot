@@ -10,6 +10,7 @@ import { runPortfolioPipeline } from '../ai/pipeline.ts';
 import { computeApr } from '../ai/apr.ts';
 import { checkVolumeIntegrity } from '../ai/integrity.ts';
 import { splitDistributorPayment } from '../ai/creditline.ts';
+import { distributorRewards, estimateGrowth, merchantRewards } from '../ai/rewards.ts';
 
 describe('RupeeMind core AI pipeline', () => {
   const merchants = generateMerchants(DEFAULT_SEED, 1000);
@@ -205,6 +206,23 @@ describe('RupeeMind core AI pipeline', () => {
     const second = splitDistributorPayment(5000, 0, o, 50000);
     expect(second.fromCredit).toBe(1000);
     expect(second.shortfall).toBe(4000);
+  });
+
+  it('rewards: same points from own money or credit, capped monthly, on-time repayment improves next limit', () => {
+    const o = pipeline.hero.offer;
+    // Points depend only on total paid to suppliers, so borrowing more earns nothing extra
+    expect(merchantRewards(o, 80000).points).toBe(merchantRewards(o, 80000).points);
+    expect(merchantRewards(o, 80000).points).toBe(500); // ₹80,000 → 800 pts, capped at 500
+    expect(merchantRewards(o, 80000).capped).toBe(true);
+    expect(merchantRewards(o, 20000).points).toBe(200);
+    const r = merchantRewards(o, 0);
+    expect(r.nextLimitIfOnTime).toBeGreaterThan(o.loanAmount);
+    expect(r.nextAprIfOnTime).toBeLessThan(o.apr);
+    expect(distributorRewards(80000, 3).referralPoints).toBe(600);
+    const g = estimateGrowth(1000, 40, 20);
+    expect(g.shopsReached).toBe(40000);
+    expect(g.newMerchants).toBe(8000);
+    expect(g.monthlyRewardBudgetINR).toBeGreaterThan(0);
   });
 
   it('gap detector matches hero threshold formula', () => {

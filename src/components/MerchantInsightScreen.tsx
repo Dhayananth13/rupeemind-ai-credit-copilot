@@ -91,7 +91,7 @@ export function MerchantInsightScreen({
   }, [merchant, forecast, showFull180]);
 
   if (!aiEnabled) {
-    return <LegacyLoanForm merchantName={merchant.shopName} onTurnAiOn={onTurnAiOn} />;
+    return <LegacyLoanForm analysis={analysis} onTurnAiOn={onTurnAiOn} />;
   }
 
   const gapDay = 180 + gap.daysUntilGap;

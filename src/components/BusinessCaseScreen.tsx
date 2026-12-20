@@ -25,48 +25,31 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
   const [targetPenetrationPct, setTargetPenetrationPct] = useState(10.0);
   const [avgTicketINR, setAvgTicketINR] = useState(200000);
 
-  // Pilot simulator controls (5,000 merchants in Madurai, 45 days, 50/50 A/B)
-  const [aiTakeUpLift, setAiTakeUpLift] = useState(2.35);
-  const [pauseDelinquencyReduction, setPauseDelinquencyReduction] = useState(0.9);
+  const [distributionFeePct, setDistributionFeePct] = useState(2.0);
+
+  // Pilot simulator inputs (5,000 merchants in Madurai over Pongal, 45 days, 50/50 A/B)
+  const [controlDpdPct, setControlDpdPct] = useState(4.0);
+  const [dpdReductionPct, setDpdReductionPct] = useState(30);
 
   const incrementalBorrowers = Math.max(
     0,
     Math.round(subscriptionMerchantsCr * 10000000 * ((targetPenetrationPct - currentPenetrationPct) / 100))
   );
   const incrementalDisbursalINR = incrementalBorrowers * avgTicketINR;
+  const paytmRevenueINR = incrementalDisbursalINR * (distributionFeePct / 100);
+  const rc = pipeline.repaymentComparison;
 
-  // Derive pilot baseline dynamically from portfolio approval/repayment metrics
+  // One metric decides the pilot: share of loans 30+ days past due (30+ DPD)
   const pilotMetrics = useMemo(() => {
-    const baseApproval = pipeline.kpis.approvalRate;
-    const baseOnTime = Math.max(82, Math.min(94, 100 - pipeline.riskModel.positiveRate * 0.45));
-    const controlTakeUp = Math.round(Math.max(4.5, Math.min(9, baseApproval * 0.085)) * 10) / 10;
-    const treatmentTakeUp = Math.round(controlTakeUp * aiTakeUpLift * 10) / 10;
-
-    const controlOnTime = Math.round(baseOnTime * 10) / 10;
-    const treatmentOnTime = Math.round(Math.min(98.5, controlOnTime + Math.max(-1.5, pauseDelinquencyReduction * 1.4)) * 10) / 10;
-
-    const controlDelinquency = Math.round((100 - controlOnTime) * 0.42 * 10) / 10;
-    const treatmentDelinquency = Math.round(Math.max(0.8, controlDelinquency - pauseDelinquencyReduction) * 10) / 10;
-
-    const proves = treatmentTakeUp >= 2 * controlTakeUp && treatmentOnTime >= controlOnTime && treatmentDelinquency <= controlDelinquency;
-    const kills = treatmentDelinquency > controlDelinquency;
-
-    return {
-      controlTakeUp,
-      treatmentTakeUp,
-      controlOnTime,
-      treatmentOnTime,
-      controlDelinquency,
-      treatmentDelinquency,
-      proves,
-      kills,
-    };
-  }, [pipeline, aiTakeUpLift, pauseDelinquencyReduction]);
+    const controlDpd = Math.round(controlDpdPct * 10) / 10;
+    const treatmentDpd = Math.round(controlDpd * (1 - dpdReductionPct / 100) * 100) / 100;
+    const proves = treatmentDpd <= controlDpd * 0.75;
+    const kills = treatmentDpd >= controlDpd;
+    return { controlDpd, treatmentDpd, proves, kills };
+  }, [controlDpdPct, dpdReductionPct]);
 
   const pilotChartData = [
-    { metric: 'Take-up %', Control: pilotMetrics.controlTakeUp, RupeeMind: pilotMetrics.treatmentTakeUp },
-    { metric: 'On-time %', Control: pilotMetrics.controlOnTime, RupeeMind: pilotMetrics.treatmentOnTime },
-    { metric: '30d Delinq. %', Control: pilotMetrics.controlDelinquency, RupeeMind: pilotMetrics.treatmentDelinquency },
+    { metric: '30+ DPD %', Control: pilotMetrics.controlDpd, RupeeMind: pilotMetrics.treatmentDpd },
   ];
 
   return (
@@ -155,6 +138,22 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
                 className="mt-1.5 w-full rounded-lg border border-[#C6D8DB] px-3 py-2 text-sm font-medium text-[#0E3B43] tabular-nums focus:border-[#0F7C7A] focus:outline-none"
               />
             </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="calc-fee" className="block text-xs font-medium text-[#37555A]">
+                Paytm distribution fee (% of disbursal) · assumption, replace with actual take rate
+              </label>
+              <input
+                id="calc-fee"
+                type="number"
+                step="0.25"
+                min="0"
+                max="10"
+                value={distributionFeePct}
+                onChange={(e) => setDistributionFeePct(Math.max(0, Number(e.target.value) || 0))}
+                className="mt-1.5 w-full rounded-lg border border-[#C6D8DB] px-3 py-2 text-sm font-medium text-[#0E3B43] tabular-nums focus:border-[#0F7C7A] focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
@@ -173,7 +172,16 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
                 {formatCrores(incrementalDisbursalINR)}
               </div>
               <div className="mt-0.5 text-xs text-[#B7D5D9]">
-                Avg ticket {formatINR(avgTicketINR)}
+                Avg ticket {formatINR(avgTicketINR)} · money the lending partner lends, not Paytm revenue
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#EBF5F5] p-4">
+              <div className="text-xs font-medium text-[#0B615F]">Paytm revenue from it (team estimate)</div>
+              <div className="mt-1 font-display text-3xl font-semibold text-[#0E3B43] tabular-nums">
+                {formatCrores(paytmRevenueINR)}
+              </div>
+              <div className="mt-0.5 text-xs text-[#587479]">
+                At {distributionFeePct}% distribution fee, plus payment volume kept on the Paytm QR
               </div>
             </div>
           </div>
@@ -185,10 +193,10 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
         <div className="flex flex-col justify-between gap-3 border-b border-[#E6EFF0] pb-4 sm:flex-row sm:items-center">
           <div>
             <h3 className="text-base font-semibold text-[#0E3B43]">
-              Madurai 45-Day A/B Pilot Simulator (5,000 Merchants · 50/50 Split)
+              Madurai 45-Day A/B Pilot over Pongal (5,000 Merchants · 50/50 Split)
             </h3>
             <p className="text-xs text-[#587479]">
-              Treatment: AI-timed offers + flexible daily repay + Tamil Soundbox vs. Control: today&apos;s fixed-EMI journey.
+              Treatment: AI-timed offers, sales-linked repayment, Tamil Soundbox. Control: today&apos;s pre-approved offer with a fixed daily instalment.
             </p>
           </div>
           <span
@@ -209,42 +217,46 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
           <div className="space-y-5">
             <div>
               <div className="flex justify-between text-xs font-medium text-[#0E3B43]">
-                <label htmlFor="lift-slider">AI-timed offer take-up multiplier</label>
-                <span className="tabular-nums text-[#0F7C7A]">{aiTakeUpLift.toFixed(2)}× control</span>
+                <label htmlFor="dpd-control">Control group 30+ DPD (input)</label>
+                <span className="tabular-nums text-[#0F7C7A]">{controlDpdPct.toFixed(1)}%</span>
               </div>
               <input
-                id="lift-slider"
+                id="dpd-control"
                 type="range"
-                min="1.1"
-                max="3.2"
-                step="0.05"
-                value={aiTakeUpLift}
-                onChange={(e) => setAiTakeUpLift(Number(e.target.value))}
+                min="1"
+                max="10"
+                step="0.5"
+                value={controlDpdPct}
+                onChange={(e) => setControlDpdPct(Number(e.target.value))}
                 className="mt-2 w-full accent-[#0F7C7A]"
               />
             </div>
 
             <div>
               <div className="flex justify-between text-xs font-medium text-[#0E3B43]">
-                <label htmlFor="delinq-slider">30-day delinquency change (slow-week pause)</label>
+                <label htmlFor="dpd-reduction">RupeeMind change in 30+ DPD (input)</label>
                 <span className="tabular-nums text-[#0F7C7A]">
-                  {pauseDelinquencyReduction >= 0 ? `−${pauseDelinquencyReduction.toFixed(1)}` : `+${Math.abs(pauseDelinquencyReduction).toFixed(1)}`} pp
+                  {dpdReductionPct >= 0 ? `−${dpdReductionPct}%` : `+${Math.abs(dpdReductionPct)}%`}
                 </span>
               </div>
               <input
-                id="delinq-slider"
+                id="dpd-reduction"
                 type="range"
-                min="-1.5"
-                max="2.2"
-                step="0.1"
-                value={pauseDelinquencyReduction}
-                onChange={(e) => setPauseDelinquencyReduction(Number(e.target.value))}
+                min="-20"
+                max="60"
+                step="5"
+                value={dpdReductionPct}
+                onChange={(e) => setDpdReductionPct(Number(e.target.value))}
                 className="mt-2 w-full accent-[#0F7C7A]"
               />
             </div>
 
             <div className="rounded-lg bg-[#F4F8F9] p-3.5 text-xs leading-relaxed text-[#37555A]">
-              <strong>Decision rule:</strong> Green <strong className="text-[#0B615F]">PROVES</strong> when take-up ≥ 2× control and on-time repayment ≥ control. Red <strong className="text-[#B83914]">KILLS</strong> immediately if 30-day delinquency exceeds control.
+              <strong>One metric decides it: 30+ DPD.</strong> Green <strong className="text-[#0B615F]">PROVES</strong> when RupeeMind&apos;s 30+ DPD is at least 25% below control. Red <strong className="text-[#B83914]">KILLS</strong> when it is equal to or above control. Also tracked: loan take-up, Paytm QR share of sales before vs after the loan, forecast accuracy, pause usage.
+            </div>
+
+            <div className="rounded-lg border border-[#D4E2E4] p-3.5 text-xs leading-relaxed text-[#37555A]">
+              <strong>Why we expect a drop (simulation, {rc.borrowers} borrowers):</strong> on the same loans and sales, the fixed daily instalment left {rc.fixedBorrowersWithArrears} borrowers with arrears ({rc.fixedShortDays} short days) and took more than 12% of a day&apos;s sales on {formatIndianNumber(rc.fixedSqueezeDays)} days. RupeeMind: {rc.flexShortDays} short days, {rc.flexSqueezeDays} such days, about {formatINR(rc.avgSlowWeekCashGain)} more cash per shop in the slow week. Trade-off: loans close {rc.avgExtraDaysToClose} days later on average, at no extra cost.
             </div>
           </div>
 
@@ -264,6 +276,47 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </section>
+
+      {/* Key risks */}
+      <section className="rounded-xl border border-[#D4E2E4] bg-white p-6">
+        <h3 className="text-base font-semibold text-[#0E3B43]">Key risks and how we handle them</h3>
+        <div className="mt-4 overflow-hidden rounded-lg border border-[#E1ECEE]">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#F4F8F9] text-xs font-medium text-[#4A686D]">
+              <tr>
+                <th className="px-4 py-2.5">Risk</th>
+                <th className="px-4 py-2.5">Mitigation</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E6EFF0] text-xs text-[#37555A]">
+              <tr>
+                <td className="px-4 py-3 font-medium text-[#0E3B43]">Forecast is wrong in a bad season</td>
+                <td className="px-4 py-3">Loan capped at 25% of 90-day sales and by risk score; 80% prediction band shown; monthly retraining with drift checks.</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium text-[#0E3B43]">Merchants pump QR volume for a bigger loan</td>
+                <td className="px-4 py-3">Integrity check on payer concentration and round amounts holds the offer for human review ({pipeline.kpis.integrityHeld} held in this portfolio).</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium text-[#0E3B43]">Lending partner rejects sales-linked repayment</td>
+                <td className="px-4 py-3">Pilot with one partner first; share the early-warning feed; partner sets the repay % cap and pause rules.</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium text-[#0E3B43]">A pause is treated as loan restructuring</td>
+                <td className="px-4 py-3">Pause is a contractual feature agreed in the KFS at sanction (max 10 days, no extra cost), not a change decided later. Lender decides.</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium text-[#0E3B43]">Variable tenure makes APR disclosure harder</td>
+                <td className="px-4 py-3">APR computed on the reference daily schedule with the fee deducted at disbursal; pauses add no cost, so APR can only fall. Format to confirm with partner.</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium text-[#0E3B43]">Paytm sees only part of the shop&apos;s sales</td>
+                <td className="px-4 py-3">Bureau data with consent; a falling Paytm QR share after the loan is itself a risk signal; bank statements only with consent.</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 

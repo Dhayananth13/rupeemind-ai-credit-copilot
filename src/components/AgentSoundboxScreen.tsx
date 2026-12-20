@@ -144,7 +144,7 @@ export function AgentSoundboxScreen({ analysis, aiEnabled, onTurnAiOn }: AgentSo
   };
 
   if (!aiEnabled) {
-    return <LegacyLoanForm merchantName={merchant.shopName} onTurnAiOn={onTurnAiOn} />;
+    return <LegacyLoanForm analysis={analysis} onTurnAiOn={onTurnAiOn} />;
   }
 
   return (

@@ -32,7 +32,7 @@ export function MerchantAppScreen({
   onTurnAiOn,
   onOpenAgent,
 }: MerchantAppScreenProps) {
-  const { merchant, gap, offer, repayment } = analysis;
+  const { merchant, gap, offer, repayment, comparison } = analysis;
   const [kfsOpen, setKfsOpen] = useState(false);
   const [kfsViewed, setKfsViewed] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
@@ -46,7 +46,7 @@ export function MerchantAppScreen({
   }, [merchant.id]);
 
   if (!aiEnabled) {
-    return <LegacyLoanForm merchantName={merchant.shopName} onTurnAiOn={onTurnAiOn} />;
+    return <LegacyLoanForm analysis={analysis} onTurnAiOn={onTurnAiOn} />;
   }
 
   const localized = buildFallbackAgentMessage(analysis, 'offer', merchant.language);
@@ -191,7 +191,7 @@ export function MerchantAppScreen({
                     Flexible Repayment Simulator {isAccepted ? '(Active)' : '(Preview)'}
                   </h3>
                   <p className="mt-0.5 text-xs text-[#587479]">
-                    If trailing 3-day QR sales drop &gt;30% below forecast, daily deduction automatically pauses to 2% until recovery.
+                    If 2 of the last 3 days run more than 30% below forecast, the deduction drops to 2%, for at most {offer.pauseCapDays} pause days per loan (lender rule, written into the KFS).
                   </p>
                 </div>
                 {repayment.daysPaused > 0 && (
@@ -287,6 +287,86 @@ export function MerchantAppScreen({
             </section>
           )}
 
+          {/* Same loan, same sales: today's fixed daily instalment vs RupeeMind */}
+          {offer.eligible && comparison && (
+            <section className="rounded-xl border border-[#D4E2E4] bg-white p-5">
+              <h3 className="text-base font-semibold text-[#0E3B43]">Same loan, same sales: fixed daily vs RupeeMind</h3>
+              <p className="mt-0.5 text-xs text-[#587479]">
+                Share of each day&apos;s sales taken for repayment. Today&apos;s fixed instalment of{' '}
+                {formatINR(comparison.fixed.edi)}/day against RupeeMind&apos;s {offer.dailyRepayPct}% of sales.
+              </p>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-lg bg-[#F5F9FA] p-3">
+                  <div className="text-xs text-[#587479]">Peak share of sales</div>
+                  <div className="mt-0.5 font-display text-lg font-semibold tabular-nums">
+                    <span className="text-[#E4572E]">{comparison.fixed.peakSharePct}%</span>
+                    <span className="text-[#9BB3B8]"> → </span>
+                    <span className="text-[#0F7C7A]">{comparison.flex.peakSharePct}%</span>
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[#F5F9FA] p-3">
+                  <div className="text-xs text-[#587479]">Days taking &gt;12% of sales</div>
+                  <div className="mt-0.5 font-display text-lg font-semibold tabular-nums">
+                    <span className="text-[#E4572E]">{comparison.fixed.squeezeDays}</span>
+                    <span className="text-[#9BB3B8]"> → </span>
+                    <span className="text-[#0F7C7A]">{comparison.flex.squeezeDays}</span>
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[#F5F9FA] p-3">
+                  <div className="text-xs text-[#587479]">Extra cash in slow week</div>
+                  <div className="mt-0.5 font-display text-lg font-semibold text-[#0F7C7A] tabular-nums">
+                    +{formatINR(Math.max(0, comparison.slowWeekCashGain))}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[#F5F9FA] p-3">
+                  <div className="text-xs text-[#587479]">Days to close</div>
+                  <div className="mt-0.5 font-display text-lg font-semibold tabular-nums">
+                    <span className="text-[#0E3B43]">{comparison.fixed.daysToClose}</span>
+                    <span className="text-[#9BB3B8]"> → </span>
+                    <span className="text-[#A4670B]">{comparison.flex.daysToClose}</span>
+                  </div>
+                  <div className="text-xs text-[#6B858A]">the trade-off, at no extra cost</div>
+                </div>
+              </div>
+
+              <div className="mt-4 h-[220px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={comparison.chart} margin={{ top: 12, right: 16, left: 0, bottom: 4 }}>
+                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#587479' }} tickFormatter={(d) => `D${d}`} minTickGap={16} />
+                    <YAxis tick={{ fontSize: 11, fill: '#587479' }} tickFormatter={(v) => `${v}%`} width={40} />
+                    <Tooltip
+                      formatter={(val: unknown, name: unknown) => [
+                        `${Number(val).toFixed(1)}% of sales`,
+                        name === 'fixedSharePct' ? 'Fixed daily instalment' : 'RupeeMind',
+                      ]}
+                      labelFormatter={(d) => `Day ${d}`}
+                      contentStyle={{ borderRadius: 8, border: '1px solid #D4E2E4', fontSize: 12 }}
+                    />
+                    {(() => {
+                      const slow = comparison.chart.filter((p) => p.isSlowWeek);
+                      return slow.length > 0 ? (
+                        <ReferenceArea
+                          x1={slow[0].day}
+                          x2={slow[slow.length - 1].day}
+                          fill="#F2A541"
+                          fillOpacity={0.18}
+                          label={{ value: 'Slow week', position: 'insideTop', fill: '#9A5F0A', fontSize: 11 }}
+                        />
+                      ) : null;
+                    })()}
+                    <Line type="stepAfter" dataKey="fixedSharePct" stroke="#E4572E" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type="stepAfter" dataKey="flexSharePct" stroke="#0F7C7A" strokeWidth={2} dot={false} isAnimationActive={false} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex gap-4 text-xs text-[#4A686D]">
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 bg-[#E4572E]" /> Fixed daily instalment (today)</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 bg-[#0F7C7A]" /> RupeeMind (% of sales)</span>
+              </div>
+            </section>
+          )}
+
           {/* KFS Inline reminder */}
           <section className="rounded-xl border border-[#D4E2E4] bg-white p-5">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-[#0E3B43]">
@@ -348,16 +428,28 @@ export function MerchantAppScreen({
                 <dd className="font-semibold text-[#0E3B43] tabular-nums">{formatINR(offer.totalCost)}</dd>
               </div>
               <div className="flex justify-between py-2.5">
-                <dt className="text-[#587479]">Annualised APR (all-inclusive)</dt>
+                <dt className="text-[#587479]">
+                  Annualised APR (all-inclusive)
+                  <span className="block text-[11px] text-[#6B858A]">On the daily repayment schedule, fee deducted at disbursal</span>
+                </dt>
                 <dd className="font-semibold text-[#0F7C7A] tabular-nums">{offer.apr}%</dd>
               </div>
               <div className="flex justify-between py-2.5">
                 <dt className="text-[#587479]">Tenure</dt>
-                <dd className="text-[#0E3B43] tabular-nums">{offer.tenureDays} days (flexible extension)</dd>
+                <dd className="text-right text-[#0E3B43] tabular-nums">
+                  {offer.tenureDays} days (may extend up to {offer.maxExtensionDays} days after pauses)
+                </dd>
               </div>
               <div className="flex justify-between py-2.5">
                 <dt className="text-[#587479]">Repayment method</dt>
-                <dd className="text-right text-[#0E3B43]">{offer.dailyRepayPct}% of daily QR settlement (2% slow-week pause)</dd>
+                <dd className="text-right text-[#0E3B43]">{offer.dailyRepayPct}% of daily QR settlement</dd>
+              </div>
+              <div className="flex justify-between gap-4 py-2.5">
+                <dt className="text-[#587479]">Slow-week pause</dt>
+                <dd className="text-right text-[#0E3B43]">
+                  Deduction drops to 2% when sales fall over 30% below forecast, for up to {offer.pauseCapDays} days per
+                  loan. No extra interest or fee for paused days.
+                </dd>
               </div>
               <div className="flex justify-between py-2.5">
                 <dt className="text-[#587479]">Cooling-off period</dt>

@@ -47,7 +47,7 @@ export function RegulatoryPanel({ compact = false }: RegulatoryPanelProps) {
             <li>Respectful language verified by compliance checks</li>
             <li>Outreach restricted strictly to 8 AM – 7 PM</li>
             <li>No threats, shaming, or penalty intimidation</li>
-            <li>Automatic repayment pause to 2% during slow weeks</li>
+            <li>Repayment drops to 2% in slow weeks, max 10 days per loan, agreed in the KFS</li>
           </ul>
         </div>
       </div>

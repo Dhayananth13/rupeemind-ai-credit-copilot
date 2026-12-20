@@ -36,6 +36,12 @@ export function ModelPerformanceScreen({ pipeline }: ModelPerformanceScreenProps
         <p className="mt-1 text-sm text-[#4A686D]">
           Every model is trained and evaluated live in your browser on the seeded 1,000-merchant dataset ({pipeline.pipelineMs} ms total runtime).
         </p>
+        <div className="mt-3 rounded-lg border border-[#F4D9AE] bg-[#FDF4E6] px-4 py-3 text-xs leading-relaxed text-[#6B4A10]">
+          <strong>Read these numbers honestly.</strong> The synthetic default labels are generated from the same kinds of
+          signals the risk model learns from, so a high AUC here shows the pipeline works end to end, not real-world
+          accuracy. Week 0 of the pilot retrains and validates every model on Paytm&apos;s anonymised transaction and
+          repayment sample before any merchant sees an offer.
+        </div>
       </div>
 
       {/* Headline metrics */}

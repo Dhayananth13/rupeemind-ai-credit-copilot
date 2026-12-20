@@ -28,7 +28,7 @@ export const JUDGE_TOUR_STEPS: TourStep[] = [
     screen: 'merchant',
     aiEnabled: true,
     selectHero: true,
-    aiAction: 'Holt-Winters forecast predicted a Diwali stock gap ~18 days before cash runs short.',
+    aiAction: 'Holt-Winters forecast predicted a Pongal stock gap 18 days before cash runs short.',
   },
   {
     title: '4. Risk score & reasons',
@@ -42,14 +42,14 @@ export const JUDGE_TOUR_STEPS: TourStep[] = [
     screen: 'merchant',
     aiEnabled: false,
     selectHero: true,
-    aiAction: 'Turning AI OFF removes the forecast, score, flexible repay plan, and proactive offer.',
+    aiAction: 'AI OFF shows today\'s journey honestly: an always-on pre-approved limit repaid by a fixed daily instalment.',
   },
   {
     title: '6. Pre-sized offer restored',
     screen: 'merchant',
     aiEnabled: true,
     selectHero: true,
-    aiAction: 'Sized the loan against 90-day sales and risk tier so daily repayment stays under 12%.',
+    aiAction: 'Sized the loan to the Pongal gap, capped by 90-day sales and risk tier; APR computed on actual daily cash flows.',
   },
   {
     title: '7. Merchant app & KFS gate',
@@ -59,11 +59,11 @@ export const JUDGE_TOUR_STEPS: TourStep[] = [
     aiAction: 'Rendered the localized offer inside Paytm for Business with KFS and DPDP consent required.',
   },
   {
-    title: '8. Flexible repayment pause',
+    title: '8. Fixed daily vs RupeeMind',
     screen: 'app',
     aiEnabled: true,
     selectHero: true,
-    aiAction: 'Automatically dropped daily repayment to 2% during the post-Diwali slow week.',
+    aiAction: 'Same loan, same sales: the fixed instalment peaks at 17% of a day\'s sales; RupeeMind drops to 2% in the post-Pongal slow week (max 10 pause days).',
   },
   {
     title: '9. Tamil Soundbox reminder',
@@ -76,19 +76,19 @@ export const JUDGE_TOUR_STEPS: TourStep[] = [
     title: '10. Proof models are real',
     screen: 'models',
     aiEnabled: true,
-    aiAction: 'Verified portfolio backtest MAPE < 15%, ROC AUC ≥ 0.75, and decile calibration.',
+    aiAction: 'Backtest MAPE < 15% and ROC AUC on synthetic labels: proves the pipeline works; real accuracy comes from Paytm\'s anonymised sample.',
   },
   {
     title: '11. Business case & pilot',
     screen: 'business',
     aiEnabled: true,
-    aiAction: 'Derived Madurai 45-day A/B pilot metrics directly from portfolio approval and default rates.',
+    aiAction: 'Madurai 45-day pilot over Pongal: one metric (30+ DPD at least 25% below control) proves or kills it. Paytm revenue and key risks shown.',
   },
   {
     title: '12. Self-test all green',
     screen: 'selftest',
     aiEnabled: true,
-    aiAction: 'Executed all 11 live QA checks—including offline Gemini fallback—right in the browser.',
+    aiAction: 'Ran every live QA check, including APR on cash flows, pause cap, integrity hold and offline Gemini fallback.',
   },
 ];
 

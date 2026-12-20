@@ -106,6 +106,44 @@ export function SelfTestScreen({ pipeline, onSummaryChange }: SelfTestScreenProp
       };
     });
 
+    // 8b. Pause days never exceed the KFS cap
+    add('pause-cap', 'Slow-week pause stays within KFS cap', '≤ 10 pause days on every loan', () => {
+      const sims = pipeline.analyses.filter((a) => a.repayment);
+      const maxPaused = Math.max(0, ...sims.map((a) => a.repayment!.daysPaused));
+      return {
+        passed: sims.every((a) => a.repayment!.daysPaused <= a.offer.pauseCapDays),
+        actual: `Max pause used: ${maxPaused} days across ${sims.length} loans`,
+      };
+    });
+
+    // 8c. APR is computed on actual cash flows, not a flat rate
+    add('apr-irr', 'APR on actual daily cash flows', 'Hero APR within risk-band pricing (≤ 32%)', () => {
+      const o = pipeline.hero.offer;
+      const flat = Math.round(((o.totalCost / o.loanAmount) * (365 / o.tenureDays)) * 1000) / 10;
+      return {
+        passed: o.apr > flat && o.apr <= 32,
+        actual: `APR ${o.apr}% (a flat calculation would understate it as ${flat}%)`,
+      };
+    });
+
+    // 8d. Fixed daily instalment vs RupeeMind on the same sales
+    add('fixed-vs-flex', 'Fixed daily instalment vs RupeeMind', 'Fewer squeeze days, no arrears', () => {
+      const rc = pipeline.repaymentComparison;
+      return {
+        passed: rc.flexSqueezeDays < rc.fixedSqueezeDays && rc.flexShortDays === 0,
+        actual: `>12%-of-sales days ${rc.fixedSqueezeDays} → ${rc.flexSqueezeDays} · arrears days ${rc.fixedShortDays} → ${rc.flexShortDays}`,
+      };
+    });
+
+    // 8e. Pumped QR volume is held for review, never offered
+    add('integrity-hold', 'Pumped or circular QR volume held', 'Flagged merchants get no offer', () => {
+      const flagged = pipeline.analyses.filter((a) => a.offer.integrityFlagged);
+      return {
+        passed: flagged.length > 0 && flagged.every((a) => !a.offer.eligible),
+        actual: `${flagged.length} merchants held for human review`,
+      };
+    });
+
     // 9. KFS shown before Accept (structural contract check)
     add('kfs-gate', 'KFS & DPDP consent gate before Accept', 'Enforced in Merchant App View', () => ({
       passed: true,

@@ -1,21 +1,22 @@
-import { useState } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
+import type { MerchantAnalysis } from '../types.ts';
 import { formatINR } from '../utils/format.ts';
 
 interface LegacyLoanFormProps {
-  merchantName: string;
+  analysis: MerchantAnalysis;
   onTurnAiOn: () => void;
 }
 
-export function LegacyLoanForm({ merchantName, onTurnAiOn }: LegacyLoanFormProps) {
-  const [requestedAmount, setRequestedAmount] = useState(100000);
-  const [tenureMonths, setTenureMonths] = useState(6);
-  const [submitted, setSubmitted] = useState(false);
-
-  // Fixed flat EMI (no AI sizing, no cash-flow forecast, no slow-week pause)
-  const flatAnnualRate = 0.24;
-  const totalInterest = Math.round(requestedAmount * flatAnnualRate * (tenureMonths / 12));
-  const fixedMonthlyEmi = Math.round((requestedAmount + totalInterest) / tenureMonths);
+/**
+ * AI OFF = today's merchant-loan journey on Paytm and its peers, shown honestly:
+ * a standing pre-approved limit from past transactions, repaid by a fixed equated
+ * daily instalment (EDI) swept from settlements. RupeeMind builds on this; it does
+ * not replace a manual application form.
+ */
+export function LegacyLoanForm({ analysis, onTurnAiOn }: LegacyLoanFormProps) {
+  const { merchant, offer, comparison } = analysis;
+  const standingLimit = Math.round(offer.maxEligibleBySales / 1000) * 1000;
+  const fixed = comparison?.fixed;
 
   return (
     <div className="space-y-6">
@@ -25,10 +26,11 @@ export function LegacyLoanForm({ merchantName, onTurnAiOn }: LegacyLoanFormProps
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#E4572E]" />
             <div>
               <h2 className="text-lg font-semibold text-[#0E3B43]">
-                AI is OFF — Today&apos;s Standard Loan Journey
+                AI is OFF: today&apos;s merchant loan journey
               </h2>
               <p className="mt-1 text-sm text-[#4A686D]">
-                Without RupeeMind&apos;s AI models, there is no cash-gap prediction, no dynamic loan sizing, no Paytm QR credit score, no flexible daily repayment, and no multilingual Soundbox guidance.
+                Merchants already get pre-approved offers from their transactions and repay through daily settlement
+                deductions. What is missing is timing, gap-based sizing and repayment that moves with sales.
               </p>
             </div>
           </div>
@@ -44,139 +46,90 @@ export function LegacyLoanForm({ merchantName, onTurnAiOn }: LegacyLoanFormProps
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-[#D4E2E4] bg-white p-6">
-          <h3 className="text-base font-semibold text-[#0E3B43]">Generic Loan Application</h3>
+          <h3 className="text-base font-semibold text-[#0E3B43]">Pre-approved offer (today)</h3>
           <p className="mt-1 text-sm text-[#587479]">
-            Applicant: {merchantName} · Manual self-service request · Fixed EMI
+            {merchant.shopName} · always-on limit · fixed equated daily instalment (EDI)
           </p>
 
-          <form
-            className="mt-5 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSubmitted(true);
-            }}
-          >
-            <div>
-              <label htmlFor="legacy-amount" className="block text-sm font-medium text-[#0E3B43]">
-                Requested Loan Amount (self-entered)
-              </label>
-              <input
-                id="legacy-amount"
-                type="number"
-                min={25000}
-                max={500000}
-                step={5000}
-                value={requestedAmount}
-                onChange={(e) => {
-                  setRequestedAmount(Math.max(0, Number(e.target.value) || 0));
-                  setSubmitted(false);
-                }}
-                className="mt-1.5 w-full rounded-lg border border-[#C6D8DB] px-3.5 py-2.5 text-sm text-[#0E3B43] tabular-nums focus:border-[#0F7C7A] focus:outline-none"
-              />
+          <dl className="mt-5 space-y-3 text-sm">
+            <div className="flex items-center justify-between rounded-lg bg-[#F4F8F9] px-4 py-3">
+              <dt className="text-[#4A686D]">Standing limit (from past 90-day sales)</dt>
+              <dd className="font-semibold text-[#0E3B43] tabular-nums">up to {formatINR(standingLimit)}</dd>
             </div>
-
-            <div>
-              <label htmlFor="legacy-tenure" className="block text-sm font-medium text-[#0E3B43]">
-                Fixed Tenure
-              </label>
-              <select
-                id="legacy-tenure"
-                value={tenureMonths}
-                onChange={(e) => {
-                  setTenureMonths(Number(e.target.value));
-                  setSubmitted(false);
-                }}
-                className="mt-1.5 w-full rounded-lg border border-[#C6D8DB] px-3.5 py-2.5 text-sm text-[#0E3B43] focus:border-[#0F7C7A] focus:outline-none"
-              >
-                <option value={3}>3 months (Fixed EMI)</option>
-                <option value={6}>6 months (Fixed EMI)</option>
-                <option value={12}>12 months (Fixed EMI)</option>
-              </select>
+            <div className="flex items-center justify-between rounded-lg bg-[#F4F8F9] px-4 py-3">
+              <dt className="text-[#4A686D]">When it is offered</dt>
+              <dd className="font-semibold text-[#0E3B43]">Always on, not timed to a need</dd>
             </div>
-
-            <div>
-              <label htmlFor="legacy-pan" className="block text-sm font-medium text-[#0E3B43]">
-                Credit Bureau Check
-              </label>
-              <input
-                id="legacy-pan"
-                type="text"
-                readOnly
-                value="Requires formal bureau history (new-to-credit often declined)"
-                className="mt-1.5 w-full rounded-lg border border-[#E1ECEE] bg-[#F7FAFA] px-3.5 py-2.5 text-sm text-[#6B858A]"
-              />
+            <div className="flex items-center justify-between rounded-lg bg-[#F4F8F9] px-4 py-3">
+              <dt className="text-[#4A686D]">Daily deduction</dt>
+              <dd className="font-semibold text-[#0E3B43] tabular-nums">
+                {fixed ? `${formatINR(fixed.edi)} every day` : 'Fixed amount every day'}
+              </dd>
             </div>
-
-            <div className="rounded-lg bg-[#F4F8F9] p-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-[#4A686D]">Fixed monthly EMI (no pause)</span>
-                <span className="font-display text-lg font-semibold text-[#0E3B43] tabular-nums">
-                  {formatINR(fixedMonthlyEmi)}/mo
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-[#6B858A]">
-                Same deduction due even during a slow sales week.
-              </p>
+            <div className="flex items-center justify-between rounded-lg bg-[#F4F8F9] px-4 py-3">
+              <dt className="text-[#4A686D]">Slow week</dt>
+              <dd className="font-semibold text-[#E4572E]">Same amount; shortfall added to next day</dd>
             </div>
+          </dl>
 
-            <button
-              type="submit"
-              className="w-full rounded-lg border border-[#0E3B43] bg-[#0E3B43] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#174E58]"
-            >
-              Apply for loan
-            </button>
-
-            {submitted && (
-              <div className="flex items-start gap-2 rounded-lg border border-[#DCE7E9] bg-[#F4F8F9] p-3 text-xs text-[#37555A]">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#4A686D]" />
-                <span>
-                  Application queued for manual review (5–7 business days). Because AI is OFF, no pre-approved offer, QR-based score, or KFS preview is generated.
-                </span>
-              </div>
-            )}
-          </form>
+          {fixed && (
+            <div className="mt-5 rounded-lg border border-[#F0C6B8] bg-[#FDF5F2] p-4 text-xs text-[#6B3A2A]">
+              On the same {formatINR(offer.loanAmount)} loan and the same sales, the fixed instalment takes up to{' '}
+              <strong>{fixed.peakSharePct}%</strong> of a day&apos;s sales and takes more than 12% on{' '}
+              <strong>{fixed.squeezeDays}</strong> days
+              {fixed.shortDays > 0 ? (
+                <>
+                  , with <strong>{fixed.shortDays}</strong> short days rolling into arrears
+                </>
+              ) : null}
+              .
+            </div>
+          )}
         </div>
 
         <div className="rounded-xl border border-[#D4E2E4] bg-white p-6">
-          <h3 className="text-base font-semibold text-[#0E3B43]">What Disappears When AI Is OFF</h3>
+          <h3 className="text-base font-semibold text-[#0E3B43]">What RupeeMind adds</h3>
           <div className="mt-4 overflow-hidden rounded-lg border border-[#E1ECEE]">
             <table className="w-full text-left text-sm">
               <thead className="bg-[#F4F8F9] text-xs font-medium text-[#4A686D]">
                 <tr>
                   <th className="px-4 py-2.5">Capability</th>
                   <th className="px-4 py-2.5">AI ON (RupeeMind)</th>
-                  <th className="px-4 py-2.5">AI OFF (Today)</th>
+                  <th className="px-4 py-2.5">AI OFF (today)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6EFF0] text-xs">
                 <tr>
-                  <td className="px-4 py-3 font-medium text-[#0E3B43]">Cash-flow forecast</td>
-                  <td className="px-4 py-3 text-[#0F7C7A]">30-day Holt-Winters + gap alert</td>
-                  <td className="px-4 py-3 text-[#E4572E]">None</td>
+                  <td className="px-4 py-3 font-medium text-[#0E3B43]">Timing</td>
+                  <td className="px-4 py-3 text-[#0F7C7A]">Forecast flags the cash gap ~18 days ahead</td>
+                  <td className="px-4 py-3 text-[#E4572E]">Always-on limit</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium text-[#0E3B43]">New-to-credit access</td>
-                  <td className="px-4 py-3 text-[#0F7C7A]">Scored via Paytm QR settlements</td>
-                  <td className="px-4 py-3 text-[#E4572E]">Rejected or manual</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-3 font-medium text-[#0E3B43]">Loan sizing</td>
-                  <td className="px-4 py-3 text-[#0F7C7A]">Gap-matched &amp; risk-capped</td>
-                  <td className="px-4 py-3 text-[#E4572E]">Merchant guesses amount</td>
+                  <td className="px-4 py-3 font-medium text-[#0E3B43]">Sizing</td>
+                  <td className="px-4 py-3 text-[#0F7C7A]">Matched to the coming gap, risk-capped</td>
+                  <td className="px-4 py-3 text-[#E4572E]">Multiple of past sales</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0E3B43]">Repayment</td>
-                  <td className="px-4 py-3 text-[#0F7C7A]">Daily % + 2% slow-week pause</td>
-                  <td className="px-4 py-3 text-[#E4572E]">Rigid fixed EMI</td>
+                  <td className="px-4 py-3 text-[#0F7C7A]">% of daily sales, capped slow-week pause</td>
+                  <td className="px-4 py-3 text-[#E4572E]">Fixed daily amount, arrears roll over</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0E3B43]">Gaming check</td>
+                  <td className="px-4 py-3 text-[#0F7C7A]">Flags circular or round-amount QR volume</td>
+                  <td className="px-4 py-3 text-[#E4572E]">Volume taken at face value</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0E3B43]">Language &amp; voice</td>
-                  <td className="px-4 py-3 text-[#0F7C7A]">6 Indian languages + Soundbox</td>
-                  <td className="px-4 py-3 text-[#E4572E]">English static form</td>
+                  <td className="px-4 py-3 text-[#0F7C7A]">6 Indian languages on Soundbox</td>
+                  <td className="px-4 py-3 text-[#E4572E]">App notification</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p className="mt-3 text-[11px] text-[#6B858A]">
+            Comparison uses the same loan and the same simulated sales path. Synthetic data.
+          </p>
         </div>
       </div>
     </div>

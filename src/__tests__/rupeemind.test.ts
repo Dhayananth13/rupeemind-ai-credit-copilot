@@ -7,6 +7,8 @@ import { buildOffer } from '../ai/offer.ts';
 import { simulateFlexibleRepayment } from '../ai/repay.ts';
 import { generateAgentMessage } from '../ai/agent.ts';
 import { runPortfolioPipeline } from '../ai/pipeline.ts';
+import { computeApr } from '../ai/apr.ts';
+import { checkVolumeIntegrity } from '../ai/integrity.ts';
 
 describe('RupeeMind core AI pipeline', () => {
   const merchants = generateMerchants(DEFAULT_SEED, 1000);
@@ -114,6 +116,60 @@ describe('RupeeMind core AI pipeline', () => {
     expect(reminderMsg.scheduledHour).toBeGreaterThanOrEqual(8);
     expect(reminderMsg.scheduledHour).toBeLessThanOrEqual(19);
     expect(reminderMsg.complianceCheck.withinCallHours).toBe(true);
+  });
+
+  it('data: new-to-credit merchants have no past formal loans; festivals follow the regional calendar', () => {
+    expect(merchants[0].pastLoans).toBe(0);
+    expect(merchants[0].upcomingFestivalName).toBe('Pongal');
+    for (const m of merchants) {
+      if (m.bureauScore === null) expect(m.pastLoans).toBe(0);
+    }
+    // Same festival date for every merchant in the same city
+    const byCity = new Map<string, Set<number>>();
+    for (const m of merchants) {
+      if (!byCity.has(m.city)) byCity.set(m.city, new Set());
+      byCity.get(m.city)!.add(m.upcomingFestivalDaysAhead);
+    }
+    for (const days of byCity.values()) expect(days.size).toBe(1);
+  });
+
+  it('apr: computed on daily cash flows, higher than a flat calculation, within risk-band pricing', () => {
+    // ₹50,000, ₹250 fee, ₹50,800 repaid daily over 60 days
+    const irr = computeApr(50000, 250, 50800, 60);
+    const flat = ((550 + 250) / 50000) * (365 / 60) * 100;
+    expect(irr).toBeGreaterThan(flat);
+    for (const a of pipeline.analyses) {
+      if (a.offer.eligible) {
+        expect(a.offer.apr).toBeGreaterThanOrEqual(23);
+        expect(a.offer.apr).toBeLessThanOrEqual(32.5);
+      }
+    }
+  });
+
+  it('repay: pause days never exceed the KFS cap', () => {
+    for (const a of pipeline.analyses) {
+      if (a.repayment) expect(a.repayment.daysPaused).toBeLessThanOrEqual(a.offer.pauseCapDays);
+    }
+  });
+
+  it('compare: same sales path, fixed daily instalment squeezes more days than RupeeMind', () => {
+    const c = pipeline.hero.comparison!;
+    expect(c).not.toBeNull();
+    expect(c.fixed.peakSharePct).toBeGreaterThan(c.flex.peakSharePct);
+    expect(c.slowWeekCashGain).toBeGreaterThan(0);
+    const rc = pipeline.repaymentComparison;
+    expect(rc.flexShortDays).toBe(0);
+    expect(rc.flexSqueezeDays).toBeLessThan(rc.fixedSqueezeDays);
+  });
+
+  it('integrity: pumped or circular QR volume is held for review, never offered', () => {
+    const flagged = pipeline.analyses.filter((a) => a.offer.integrityFlagged);
+    expect(flagged.length).toBeGreaterThan(0);
+    for (const a of flagged) {
+      expect(a.offer.eligible).toBe(false);
+      expect(a.offer.declineReasons.some((r) => r.startsWith('Held for human review'))).toBe(true);
+    }
+    expect(checkVolumeIntegrity(merchants[0]).flagged).toBe(false);
   });
 
   it('gap detector matches hero threshold formula', () => {

@@ -7,7 +7,7 @@ import type {
 import { forecastMerchant, summarizePortfolioBacktest } from './forecast.ts';
 import { detectCashGap } from './gap.ts';
 import { buildOffer } from './offer.ts';
-import { simulateFlexibleRepayment } from './repay.ts';
+import { compareRepayment, simulateFlexibleRepayment } from './repay.ts';
 import { predictRisk, trainRiskModel } from './risk.ts';
 
 export interface PortfolioPipelineResult {
@@ -29,6 +29,18 @@ export interface PortfolioPipelineResult {
     avgRiskScore: number;
     newToCreditTotal: number;
     newToCreditServed: number;
+    integrityHeld: number;
+  };
+  /** Same borrowers, same sales paths: today's fixed daily instalment vs RupeeMind */
+  repaymentComparison: {
+    borrowers: number;
+    fixedBorrowersWithArrears: number;
+    fixedShortDays: number;
+    flexShortDays: number;
+    fixedSqueezeDays: number;
+    flexSqueezeDays: number;
+    avgSlowWeekCashGain: number;
+    avgExtraDaysToClose: number;
   };
 }
 
@@ -49,6 +61,7 @@ export function runPortfolioPipeline(seed = DEFAULT_SEED, count = MERCHANT_COUNT
     const risk = predictRisk(merchant, riskModel);
     const offer = buildOffer(merchant, forecast, gap, risk);
     const repayment = simulateFlexibleRepayment(merchant, forecast, offer);
+    const comparison = compareRepayment(merchant, forecast, offer);
     const last90 = merchant.dailySettlements.slice(-90);
     const last90DaySales = Math.round(last90.reduce((a, b) => a + b, 0));
 
@@ -59,6 +72,7 @@ export function runPortfolioPipeline(seed = DEFAULT_SEED, count = MERCHANT_COUNT
       risk,
       offer,
       repayment,
+      comparison,
       last90DaySales,
       avgDailySales: risk.avgDailySales,
     });
@@ -82,6 +96,22 @@ export function runPortfolioPipeline(seed = DEFAULT_SEED, count = MERCHANT_COUNT
   const newToCreditTotal = analyses.filter((a) => a.risk.isNewToCredit).length;
   const newToCreditServed = analyses.filter((a) => a.risk.isNewToCredit && a.offer.status === 'Offer ready').length;
 
+  const integrityHeld = analyses.filter((a) => a.offer.integrityFlagged).length;
+
+  const comps = analyses.map((a) => a.comparison).filter((c): c is NonNullable<typeof c> => c !== null);
+  const n = Math.max(1, comps.length);
+  const repaymentComparison = {
+    borrowers: comps.length,
+    fixedBorrowersWithArrears: comps.filter((c) => c.fixed.shortDays > 0).length,
+    fixedShortDays: comps.reduce((s, c) => s + c.fixed.shortDays, 0),
+    flexShortDays: comps.reduce((s, c) => s + c.flex.shortDays, 0),
+    fixedSqueezeDays: comps.reduce((s, c) => s + c.fixed.squeezeDays, 0),
+    flexSqueezeDays: comps.reduce((s, c) => s + c.flex.squeezeDays, 0),
+    avgSlowWeekCashGain: Math.round(comps.reduce((s, c) => s + c.slowWeekCashGain, 0) / n),
+    avgExtraDaysToClose:
+      Math.round((comps.reduce((s, c) => s + (c.flex.daysToClose - c.fixed.daysToClose), 0) / n) * 10) / 10,
+  };
+
   const tEnd = performance.now();
 
   return {
@@ -103,7 +133,9 @@ export function runPortfolioPipeline(seed = DEFAULT_SEED, count = MERCHANT_COUNT
       avgRiskScore,
       newToCreditTotal,
       newToCreditServed,
+      integrityHeld,
     },
+    repaymentComparison,
   };
 }
 

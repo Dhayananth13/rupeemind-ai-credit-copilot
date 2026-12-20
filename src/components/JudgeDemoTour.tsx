@@ -49,14 +49,14 @@ export const JUDGE_TOUR_STEPS: TourStep[] = [
     screen: 'merchant',
     aiEnabled: true,
     selectHero: true,
-    aiAction: 'Sized the loan to the Pongal gap, capped by 90-day sales and risk tier; APR computed on actual daily cash flows.',
+    aiAction: 'Sized the loan to the Pongal gap (shown step by step), at 23.9% APR on actual cash flows: about ₹2,000 cheaper than his moneylender.',
   },
   {
     title: '7. Merchant app & KFS gate',
     screen: 'app',
     aiEnabled: true,
     selectHero: true,
-    aiAction: 'Rendered the localized offer inside Paytm for Business with KFS and DPDP consent required.',
+    aiAction: 'Localized offer with KFS and DPDP consent; after disbursal to his own account, one tap pays his distributor via Paytm UPI.',
   },
   {
     title: '8. Fixed daily vs RupeeMind',

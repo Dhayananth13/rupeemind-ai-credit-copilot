@@ -36,6 +36,9 @@ export function MerchantAppScreen({
   const [kfsOpen, setKfsOpen] = useState(false);
   const [kfsViewed, setKfsViewed] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
+  const [payDistributor, setPayDistributor] = useState(true);
+  const [distributorPaid, setDistributorPaid] = useState(false);
+  const distributorName = `${merchant.city} ${merchant.category === 'kirana' ? 'Provision' : 'Trade'} Agencies (demo)`;
 
   const isAccepted = Boolean(acceptedMerchantIds[merchant.id]);
 
@@ -43,6 +46,8 @@ export function MerchantAppScreen({
     setKfsOpen(false);
     setKfsViewed(false);
     setConsentChecked(false);
+    setPayDistributor(true);
+    setDistributorPaid(false);
   }, [merchant.id]);
 
   if (!aiEnabled) {
@@ -135,6 +140,18 @@ export function MerchantAppScreen({
                       </span>
                     </label>
 
+                    <label className="flex items-start gap-2.5 rounded-lg border border-[#DCE7E9] bg-white p-3 text-xs text-[#37555A]">
+                      <input
+                        type="checkbox"
+                        checked={payDistributor}
+                        onChange={(e) => setPayDistributor(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-[#8AA3A8] accent-[#0F7C7A]"
+                      />
+                      <span>
+                        After the money reaches my bank account, help me pay my distributor for {gap.festivalName} stock in one tap via Paytm UPI (optional).
+                      </span>
+                    </label>
+
                     <button
                       type="button"
                       disabled={!kfsViewed || !consentChecked}
@@ -157,8 +174,31 @@ export function MerchantAppScreen({
                       Offer accepted &amp; flexible schedule active
                     </div>
                     <p className="leading-relaxed">
-                      Disbursal moves directly from Shakti Finance NBFC to {merchant.shopName}&apos;s bank account. Daily repayment starts at {offer.dailyRepayPct}% of QR settlements and drops to 2% if a slow week occurs.
+                      {formatINR(offer.loanAmount - offer.processingFee)} credited by Shakti Finance NBFC directly to {merchant.shopName}&apos;s own bank account (as RBI digital lending rules require). Daily repayment starts at {offer.dailyRepayPct}% of QR settlements and drops to 2% if a slow week occurs.
                     </p>
+                    {payDistributor && (
+                      <div className="rounded-lg border border-[#B8DEDC] bg-white p-3 text-[#0E3B43]">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">Pay your distributor</div>
+                        <div className="mt-1 font-semibold">{distributorName}</div>
+                        <div className="mt-0.5 text-[#587479]">{gap.festivalName} stock order · Paytm UPI from your account</div>
+                        {distributorPaid ? (
+                          <div className="mt-2 flex items-center gap-1.5 font-semibold text-[#0B615F]">
+                            <CheckCircle2 className="h-4 w-4" /> Paid {formatINR(offer.loanAmount - offer.processingFee)} · receipt saved as proof of stock purchase
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDistributorPaid(true)}
+                            className="mt-2 w-full rounded-lg bg-[#0E3B43] px-3 py-2 text-xs font-semibold text-white hover:bg-[#16505A]"
+                          >
+                            Pay {formatINR(offer.loanAmount - offer.processingFee)} via UPI (demo)
+                          </button>
+                        )}
+                        <p className="mt-2 text-[11px] text-[#587479]">
+                          The merchant chooses and approves this payment. It shows the money went on stock and lets Paytm see purchases, not only sales.
+                        </p>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={onOpenAgent}
@@ -176,6 +216,12 @@ export function MerchantAppScreen({
                   {offer.declineReasons[0] || offer.improveTip}
                 </p>
                 <p className="mt-2 text-xs text-[#587479]">{offer.improveTip}</p>
+                {offer.shortHistory && offer.starterLimit > 0 && (
+                  <div className="mt-3 rounded-lg border border-[#B8DEDC] bg-[#EBF5F5] p-3 text-xs text-[#0B615F]">
+                    <div className="font-semibold">Starter limit: up to {formatINR(offer.starterLimit)}</div>
+                    <div className="mt-0.5">Based on similar {merchant.category} shops in {merchant.city}. Grows as your Paytm QR history builds.</div>
+                  </div>
+                )}
               </div>
             )}
           </div>

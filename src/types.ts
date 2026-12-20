@@ -101,6 +101,11 @@ export interface GapResult {
   runningCosts14d: number;
   festivalName: string;
   reason: string;
+  /** Inputs shown on screen so the gap calculation is explainable */
+  last30Settlements: number;
+  runningCostRatio: number;
+  cashBufferFactor: number;
+  stockMultiplier: number;
 }
 
 export interface RiskFeatureReason {
@@ -187,6 +192,12 @@ export interface OfferResult {
   maxExtensionDays: number;
   /** True when the offer is held because QR volume looks pumped or circular */
   integrityFlagged: boolean;
+  /** Cost of the same amount for the same days from a moneylender at 3% a month */
+  moneylenderCost: number;
+  /** True when the shop has too little Paytm QR history for a forecast-based offer */
+  shortHistory: boolean;
+  /** Peer-based starter limit for shops new to Paytm (same type of shop, same city) */
+  starterLimit: number;
 }
 
 export interface RepaymentDayPoint {

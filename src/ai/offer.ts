@@ -11,6 +11,10 @@ const PROCESSING_FEE_PCT = 0.005; // 0.5%, deducted at disbursal
 /** Lender rules written into the KFS: slow-week pause days are capped and cost nothing extra */
 export const PAUSE_CAP_DAYS = 10;
 export const MAX_EXTENSION_DAYS = 30;
+/** Shops need this much Paytm QR history before a forecast-based offer */
+export const MIN_HISTORY_MONTHS = 6;
+/** Informal lender benchmark used for the comparison card (Murugan's moneylender) */
+export const MONEYLENDER_MONTHLY_RATE = 0.03;
 
 function getRiskMultiplier(score: number): number {
   if (score >= 85) return 1.0;
@@ -50,6 +54,12 @@ export function buildOffer(
   const maxEligibleBySales = Math.round(last90DaySales * 0.25);
 
   const declineReasons: string[] = [];
+  const shortHistory = merchant.monthsOnPaytm < MIN_HISTORY_MONTHS;
+  if (shortHistory) {
+    declineReasons.push(
+      `Only ${merchant.monthsOnPaytm} months of Paytm QR history; a reliable sales forecast needs at least ${MIN_HISTORY_MONTHS}.`
+    );
+  }
   const integrity = checkVolumeIntegrity(merchant);
   if (integrity.flagged) {
     declineReasons.push(
@@ -68,7 +78,9 @@ export function buildOffer(
   }
 
   if (declineReasons.length > 0) {
-    const improveTip = integrity.flagged
+    const improveTip = shortHistory
+      ? `Keep taking payments on the Paytm QR. A small starter limit based on similar shops is available now, and the full forecast-based offer unlocks at ${MIN_HISTORY_MONTHS} months.`
+      : integrity.flagged
       ? 'A credit officer will review the payment pattern within 2 working days. Genuine shops are cleared and the offer is restored.'
       : risk.score < 55
         ? 'Keep daily Paytm QR settlements active for the next 30 days and maintain consistent Soundbox activity to cross score 55.'
@@ -92,6 +104,9 @@ export function buildOffer(
       pauseCapDays: PAUSE_CAP_DAYS,
       maxExtensionDays: MAX_EXTENSION_DAYS,
       integrityFlagged: integrity.flagged,
+      moneylenderCost: 0,
+      shortHistory,
+      starterLimit: 0,
     };
   }
 
@@ -117,6 +132,9 @@ export function buildOffer(
       pauseCapDays: PAUSE_CAP_DAYS,
       maxExtensionDays: MAX_EXTENSION_DAYS,
       integrityFlagged: false,
+      moneylenderCost: 0,
+      shortHistory: false,
+      starterLimit: 0,
     };
   }
 
@@ -178,5 +196,8 @@ export function buildOffer(
     pauseCapDays: PAUSE_CAP_DAYS,
     maxExtensionDays: MAX_EXTENSION_DAYS,
     integrityFlagged: false,
+    moneylenderCost: Math.round(loanAmount * MONEYLENDER_MONTHLY_RATE * (chosenTenure / 30)),
+    shortHistory: false,
+    starterLimit: 0,
   };
 }

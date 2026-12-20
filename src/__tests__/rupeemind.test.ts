@@ -172,6 +172,26 @@ describe('RupeeMind core AI pipeline', () => {
     expect(checkVolumeIntegrity(merchants[0]).flagged).toBe(false);
   });
 
+  it('history: shops under 6 months on Paytm get no offer, but a peer-based starter limit', () => {
+    const shortOnes = pipeline.analyses.filter((a) => a.merchant.monthsOnPaytm < 6);
+    expect(shortOnes.length).toBeGreaterThan(0);
+    for (const a of shortOnes) {
+      expect(a.offer.eligible).toBe(false);
+      expect(a.offer.shortHistory).toBe(true);
+      expect(a.offer.starterLimit).toBeGreaterThanOrEqual(5000);
+      expect(a.offer.starterLimit).toBeLessThanOrEqual(25000);
+    }
+  });
+
+  it('options: moneylender at 3% a month costs more than RupeeMind for the same loan', () => {
+    const o = pipeline.hero.offer;
+    expect(o.moneylenderCost).toBe(Math.round(o.loanAmount * 0.03 * (o.tenureDays / 30)));
+    expect(o.moneylenderCost).toBeGreaterThan(o.totalCost);
+    const g = pipeline.hero.gap;
+    expect(g.stockNeed).toBe(Math.round(g.stockMultiplier * g.expectedFestivalSales7d));
+    expect(g.gapAmount).toBe(g.stockNeed - g.availableCash);
+  });
+
   it('gap detector matches hero threshold formula', () => {
     const fc = forecastMerchant(merchants[0], 30);
     const gap = detectCashGap(merchants[0], fc);

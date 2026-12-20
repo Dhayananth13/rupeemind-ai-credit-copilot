@@ -42,9 +42,16 @@ RupeeMind embeds four real, browser-trained ML models directly over daily Paytm 
 | **Predict** | Forecasts 30-day QR collections (Holt-Winters) against a regional festival calendar (Pongal, Makar Sankranti) and compares stock need with retained cash | Flags cash gaps before they hit (29.1% of merchants; Murugan Stores 18 days before Pongal) |
 | **Check** | Integrity check on payer concentration and round-amount payments | 25 merchants with pumped or circular QR volume held for human review, never auto-offered |
 | **Offer** | Scores creditworthiness from QR behaviour (including new-to-credit merchants) and sizes a partner loan to the gap, capped by 90-day sales and risk | ₹51,000 over 60 days at **23.9% APR computed on the actual daily cash flows**, gated by mandatory KFS and DPDP consent |
-| **Repay & nudge** | Repayment is a % of daily QR settlements (≤ 12%); drops to 2% when 2 of the last 3 days run 30%+ below forecast, for at most 10 days per loan, at no extra cost; Soundbox nudges | Same loan, same sales: peak share of sales 17.3% → 8.3%; across 202 borrowers, arrears days 52 → 0 and days taking >12% of sales 1,106 → 0. Trade-off: loans close ~10 days later |
+| **Repay & nudge** | Repayment is a % of daily QR settlements (≤ 12%); drops to 2% when 2 of the last 3 days run 30%+ below forecast, for at most 10 days per loan, at no extra cost; Soundbox nudges | Same loan, same sales: peak share of sales 17.3% → 8.3%; across 192 borrowers, arrears days 45 → 0 and days taking >12% of sales 1,045 → 0. Trade-off: loans close ~10 days later |
 
 **The AI Test:** Remove the models and there is no timing, no gap-based size and no sales-linked repayment plan. Toggle **AI OFF** inside the app to see today's journey shown honestly: an always-on pre-approved limit repaid by a fixed daily instalment, with the same loan's numbers side by side.
+
+### What the merchant sees
+
+- **How the gap is calculated, in four steps:** festival sales forecast → stock needed (1.5×) → cash in hand (last 30 days minus running costs, share kept) → gap. The assumptions are highlighted on screen; with real data they come from each shop's own spending.
+- **His real options for the same money:** moneylender at 3% a month (₹3,060 for Murugan), distributor credit (often interest-free but limited to one supplier's goods and a short period), and RupeeMind (₹1,022). About ₹2,000 saved.
+- **One-tap distributor payment:** the loan lands in the merchant's own bank account, as RBI digital lending rules require. He can then pay his distributor via Paytm UPI in one tap. That shows the money went on stock and gives Paytm the purchase side of the shop for the first time.
+- **Shops new to Paytm:** under 6 months of QR history means no forecast-based offer yet, with the reason shown. Instead, a small starter limit based on similar shops (same type, same city) that grows as history builds.
 
 ---
 
@@ -177,14 +184,15 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 | Risk model ROC AUC (test set) | `≥ 0.750` | **0.916** (see note below) |
 | Risk model accuracy (test set) | — | **86%** (200 held-out merchants) |
 | Flagged cash-gap share (next 30 days) | `20% – 45%` | **29.1%** (291 / 1,000 merchants) |
-| Offers generated / approval rate | — | **202 offers** / **69.4%** of flagged gaps (₹46.5 L total value) |
+| Offers generated / approval rate | — | **192 offers** / **66%** of flagged gaps (₹43.0 L total value) |
+| Shops under 6 months on Paytm | — | **44** get no forecast offer; peer-based starter limits **₹7,000 – ₹22,000** |
 | Held for integrity review | — | **25** merchants (pumped or circular QR volume) |
-| New-to-credit merchants served | — | **83** of 373 no-bureau merchants |
+| New-to-credit merchants served | — | **80** of 373 no-bureau merchants |
 | APR range (all-inclusive, on cash flows) | `≤ 32%` | **23.9% – 32%** by risk band |
 | Max daily repayment % across offers | `≤ 12.0%` | **11.3%** (offers ₹10,000 – ₹96,000) |
 | Max pause days used | `≤ 10` | **10** |
-| Hero offer (Murugan Stores) | — | **₹51,000**, 60 days, **8.3% of daily sales**, **23.9% APR**, ₹1,022 total cost |
-| Fixed daily vs RupeeMind (202 borrowers) | — | arrears days **52 → 0**; days taking >12% of sales **1,106 → 0**; ~₹1,898 more cash per shop in the slow week; loans close **10.2 days later** |
+| Hero offer (Murugan Stores) | — | **₹51,000**, 60 days, **8.3% of daily sales**, **23.9% APR**, ₹1,022 total cost (a moneylender at 3% a month: ₹3,060, so **~₹2,000 saved**) |
+| Fixed daily vs RupeeMind (192 borrowers) | — | arrears days **45 → 0**; days taking >12% of sales **1,045 → 0**; ~₹1,836 more cash per shop in the slow week; loans close **10.2 days later** |
 
 > **Read the model numbers honestly.** The synthetic default labels are generated from the same kinds of signals the risk model learns from, so a high AUC here proves the pipeline works end to end, not real-world accuracy. Week 0 of the pilot retrains and validates every model on Paytm's anonymised sample.
 
@@ -202,14 +210,18 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 | 4 | **AI agent & Soundbox** | 4 message types, 6 Indian languages, animated Soundbox voice playback, automated guardrail badges, and grounded merchant Q&A chat |
 | 5 | **Model performance** | Portfolio & hero backtest MAPE, ROC AUC, 10-bucket calibration curve, logistic regression feature weights, and 10 sample test predictions vs. actual labels |
 | 6 | **Business case & pilot** | Size-of-prize calculator with Paytm revenue at an editable distribution fee (team estimate), Madurai 45-day pilot over Pongal decided by one metric (30+ DPD), simulation evidence, key risks table, regulatory summary |
-| 7 | **Self-test** | Runs all 16 QA checks live in the browser with observed values, timings, and PASS/FAIL badges |
+| 7 | **Self-test** | Runs all 18 QA checks live in the browser with observed values, timings, and PASS/FAIL badges |
 
 ### Screenshots
+
+| Merchant insight: gap in 4 steps + options | |
+| :--- | :--- |
+| ![Merchant insight](docs/screenshots/merchant-insight.jpg) | |
 
 | Merchant app: fixed daily vs RupeeMind | AI OFF: today's journey |
 | :--- | :--- |
 | ![Merchant app](docs/screenshots/merchant-app.jpg) | ![AI off](docs/screenshots/ai-off.jpg) |
-| **Business case, pilot and risks** | **Self-test: 16/16** |
+| **Business case, pilot and risks** | **Self-test: 18/18** |
 | ![Business case](docs/screenshots/business-case.jpg) | ![Self-test](docs/screenshots/self-test.jpg) |
 
 ---
@@ -341,7 +353,7 @@ npm start
 
 ## 13. Testing
 
-### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 14 tests)
+### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 16 tests)
 
 1. `generate`: same seed produces identical data, 1,000 merchants, and hero exists.
 2. `forecast`: portfolio backtest MAPE `< 15%` and 80% CI covers `≥ 70%` of actuals.
@@ -356,7 +368,9 @@ npm start
 11. `repay`: pause days never exceed the KFS cap.
 12. `compare`: same sales path, the fixed daily instalment squeezes more days than RupeeMind and RupeeMind has no arrears.
 13. `integrity`: pumped or circular QR volume is held for review, never offered.
-14. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
+14. `history`: shops under 6 months on Paytm get no offer, but a peer-based starter limit (₹5,000–₹25,000).
+15. `options`: a moneylender at 3% a month costs more than RupeeMind; the gap steps add up exactly.
+16. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
 
 ### In-App Self-Test (`src/components/SelfTestScreen.tsx` — 12 checks)
 
@@ -378,6 +392,8 @@ npm start
 | 14 | APR on actual daily cash flows | Hero APR within risk-band pricing |
 | 15 | Fixed daily instalment vs RupeeMind | Fewer squeeze days, no arrears |
 | 16 | Pumped or circular QR volume held | Flagged merchants get no offer |
+| 17 | Shops under 6 months on Paytm | No offer; starter limit ₹5k–₹25k |
+| 18 | Cheaper than the moneylender | Hero total cost < 3%/month moneylender |
 
 ---
 

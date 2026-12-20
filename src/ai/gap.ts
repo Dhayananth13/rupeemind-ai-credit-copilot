@@ -2,7 +2,7 @@ import type { ForecastResult, GapResult, Merchant, MerchantCategory } from '../t
 import { formatINR } from '../utils/format.ts';
 
 const GAP_THRESHOLD_INR = 5000;
-const STOCK_MULTIPLIER = 1.5; // 1.5 × expected festival sales for 7 days
+export const STOCK_MULTIPLIER = 1.5; // 1.5 × expected festival sales for 7 days
 
 /** Categories where pre-festival inventory restocking creates a genuine working-capital surge */
 export const FESTIVAL_STOCK_CATEGORIES: ReadonlySet<MerchantCategory> = new Set([
@@ -41,6 +41,10 @@ export function detectCashGap(merchant: Merchant, forecast: ForecastResult): Gap
       expectedFestivalSales7d: 0,
       runningCosts14d,
       festivalName: merchant.upcomingFestivalName,
+      last30Settlements: Math.round(last30Settlements),
+      runningCostRatio: merchant.runningCostRatio,
+      cashBufferFactor: merchant.cashBufferFactor,
+      stockMultiplier: STOCK_MULTIPLIER,
       reason: `No ${merchant.upcomingFestivalName} bulk-stock surge applies for ${merchant.category}; actual cash reserve is ${formatINR(availableCash)}.`,
     };
   }
@@ -78,6 +82,10 @@ export function detectCashGap(merchant: Merchant, forecast: ForecastResult): Gap
     expectedFestivalSales7d,
     runningCosts14d,
     festivalName: merchant.upcomingFestivalName,
+    last30Settlements: Math.round(last30Settlements),
+    runningCostRatio: merchant.runningCostRatio,
+    cashBufferFactor: merchant.cashBufferFactor,
+    stockMultiplier: STOCK_MULTIPLIER,
     reason,
   };
 }

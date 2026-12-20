@@ -298,34 +298,60 @@ export function MerchantInsightScreen({
           </ResponsiveContainer>
         </div>
 
-        {/* Cash-gap calculation strip */}
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#E6EFF0] pt-4 md:grid-cols-4">
-          <div>
-            <div className="text-xs text-[#587479]">Stock need (1.5× 7d peak)</div>
-            <div className="mt-0.5 font-display text-lg font-semibold text-[#0E3B43] tabular-nums">
-              {gap.stockNeed > 0 ? formatINR(gap.stockNeed) : 'N/A'}
-            </div>
+        {/* Cash-gap calculation: four plain steps, assumptions labelled */}
+        <div className="mt-4 border-t border-[#E6EFF0] pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 className="text-sm font-semibold text-[#0E3B43]">How the gap is calculated</h4>
+            <span className="text-[11px] text-[#9A5F0A]">
+              Amber = assumption in the demo data; with real data it comes from the shop&apos;s own spending
+            </span>
           </div>
-          <div>
-            <div className="text-xs text-[#587479]">
-              Available cash (30d net · {Math.round(merchant.runningCostRatio * 100)}% costs)
-            </div>
-            <div className="mt-0.5 font-display text-lg font-semibold text-[#0E3B43] tabular-nums">
-              {formatINR(gap.availableCash)}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-[#587479]">Predicted cash gap</div>
-            <div className={`mt-0.5 font-display text-lg font-semibold tabular-nums ${gap.hasGap ? 'text-[#E4572E]' : 'text-[#0F7C7A]'}`}>
-              {gap.hasGap ? formatINR(gap.gapAmount) : 'No gap'}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-[#587479]">Days until gap</div>
-            <div className="mt-0.5 font-display text-lg font-semibold text-[#0E3B43] tabular-nums">
-              {gap.hasGap ? `${gap.daysUntilGap} days` : '—'}
-            </div>
-          </div>
+          {gap.stockNeed > 0 ? (
+            <ol className="mt-3 grid gap-3 md:grid-cols-4">
+              <li className="rounded-lg bg-[#F5F9FA] p-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">1 · {gap.festivalName} sales</div>
+                <div className="mt-1 font-display text-lg font-semibold text-[#0E3B43] tabular-nums">
+                  {formatINR(gap.expectedFestivalSales7d)}
+                </div>
+                <div className="mt-0.5 text-xs text-[#587479]">
+                  AI forecast for the 7 peak days, learned from 180 days of QR sales (+{Math.round(forecast.festivalUpliftLearned * 100)}% festival jump)
+                </div>
+              </li>
+              <li className="rounded-lg bg-[#F5F9FA] p-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">2 · Stock needed</div>
+                <div className="mt-1 font-display text-lg font-semibold text-[#0E3B43] tabular-nums">
+                  {formatINR(gap.stockNeed)}
+                </div>
+                <div className="mt-0.5 text-xs text-[#587479]">
+                  <span className="font-semibold text-[#9A5F0A]">{gap.stockMultiplier}×</span> festival sales, so shelves don&apos;t run out
+                </div>
+              </li>
+              <li className="rounded-lg bg-[#F5F9FA] p-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">3 · Cash in hand</div>
+                <div className="mt-1 font-display text-lg font-semibold text-[#0E3B43] tabular-nums">
+                  {formatINR(gap.availableCash)}
+                </div>
+                <div className="mt-0.5 text-xs text-[#587479]">
+                  {formatINR(gap.last30Settlements)} last-30-day sales, minus{' '}
+                  <span className="font-semibold text-[#9A5F0A]">{Math.round(gap.runningCostRatio * 100)}%</span> running costs,{' '}
+                  <span className="font-semibold text-[#9A5F0A]">{Math.round(gap.cashBufferFactor * 100)}%</span> kept as usable cash
+                </div>
+              </li>
+              <li className={`rounded-lg p-3 ${gap.hasGap ? 'bg-[#FDF5F2]' : 'bg-[#EBF5F5]'}`}>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">4 · Cash gap</div>
+                <div className={`mt-1 font-display text-lg font-semibold tabular-nums ${gap.hasGap ? 'text-[#E4572E]' : 'text-[#0F7C7A]'}`}>
+                  {gap.hasGap ? formatINR(gap.gapAmount) : 'No gap'}
+                </div>
+                <div className="mt-0.5 text-xs text-[#587479]">
+                  {gap.hasGap
+                    ? `Stock needed minus cash in hand, ${gap.daysUntilGap} days before ${gap.festivalName}. Offered only above ₹5,000.`
+                    : 'Cash in hand covers the stock needed.'}
+                </div>
+              </li>
+            </ol>
+          ) : (
+            <p className="mt-2 text-xs text-[#587479]">{gap.reason}</p>
+          )}
         </div>
       </section>
 
@@ -444,6 +470,39 @@ export function MerchantInsightScreen({
                   Review KFS &amp; Accept <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
+
+              {/* The merchant's real options for the same stock money */}
+              <div className="rounded-lg border border-[#E1ECEE]">
+                <div className="border-b border-[#E1ECEE] bg-[#F4F8F9] px-3 py-2 text-xs font-semibold text-[#0E3B43]">
+                  {merchant.ownerName}&apos;s options for {formatINR(offer.loanAmount)} of {gap.festivalName} stock
+                </div>
+                <div className="divide-y divide-[#E6EFF0] text-xs">
+                  <div className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2">
+                    <div>
+                      <div className="font-medium text-[#0E3B43]">Moneylender (3% a month)</div>
+                      <div className="text-[#6B858A]">Fixed repayments; no slow-week relief</div>
+                    </div>
+                    <div className="text-right font-semibold text-[#E4572E] tabular-nums">{formatINR(offer.moneylenderCost)}</div>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2">
+                    <div>
+                      <div className="font-medium text-[#0E3B43]">Distributor credit</div>
+                      <div className="text-[#6B858A]">Often no interest, but usually limited to that distributor&apos;s goods and a short period; rarely covers a full festival order</div>
+                    </div>
+                    <div className="text-right font-semibold text-[#587479]">Limited</div>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] gap-2 bg-[#EBF5F5] px-3 py-2">
+                    <div>
+                      <div className="font-medium text-[#0B615F]">RupeeMind ({offer.apr}% APR)</div>
+                      <div className="text-[#37555A]">Any supplier; repaid as {offer.dailyRepayPct}% of daily sales, 2% in a slow week</div>
+                    </div>
+                    <div className="text-right font-semibold text-[#0B615F] tabular-nums">{formatINR(offer.totalCost)}</div>
+                  </div>
+                </div>
+                <div className="border-t border-[#E1ECEE] px-3 py-2 text-xs font-semibold text-[#0B615F]">
+                  Saves about {formatINR(Math.max(0, offer.moneylenderCost - offer.totalCost))} against the moneylender
+                </div>
+              </div>
             </div>
           ) : (
             <div className="mt-4 space-y-3">
@@ -458,6 +517,12 @@ export function MerchantInsightScreen({
                 <span className="font-semibold text-[#0E3B43]">How to improve: </span>
                 {offer.improveTip}
               </div>
+              {offer.shortHistory && offer.starterLimit > 0 && (
+                <div className="rounded-lg border border-[#B8DEDC] bg-[#EBF5F5] p-3 text-xs text-[#0B615F]">
+                  <span className="font-semibold">Starter limit: up to {formatINR(offer.starterLimit)}</span> · peer estimate from
+                  established {merchant.category} shops in {merchant.city}. Grows as Paytm QR history builds.
+                </div>
+              )}
             </div>
           )}
         </section>

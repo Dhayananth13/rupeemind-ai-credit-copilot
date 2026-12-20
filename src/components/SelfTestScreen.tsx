@@ -144,6 +144,25 @@ export function SelfTestScreen({ pipeline, onSummaryChange }: SelfTestScreenProp
       };
     });
 
+    // 8f. New-to-Paytm shops: no forecast offer, peer starter limit instead
+    add('history-rule', 'Shops under 6 months on Paytm', 'No offer; starter limit ₹5k–₹25k', () => {
+      const shortOnes = pipeline.analyses.filter((a) => a.offer.shortHistory);
+      const ok = shortOnes.every((a) => !a.offer.eligible && a.offer.starterLimit >= 5000 && a.offer.starterLimit <= 25000);
+      return {
+        passed: shortOnes.length > 0 && ok,
+        actual: `${shortOnes.length} new shops · starter limits ${formatINR(Math.min(...shortOnes.map((a) => a.offer.starterLimit)))} – ${formatINR(Math.max(...shortOnes.map((a) => a.offer.starterLimit)))}`,
+      };
+    });
+
+    // 8g. Merchant saves against the moneylender
+    add('moneylender-saving', 'Cheaper than the moneylender', 'Hero total cost < 3%/month moneylender', () => {
+      const o = pipeline.hero.offer;
+      return {
+        passed: o.totalCost < o.moneylenderCost,
+        actual: `${formatINR(o.totalCost)} vs ${formatINR(o.moneylenderCost)} · saves ${formatINR(o.moneylenderCost - o.totalCost)}`,
+      };
+    });
+
     // 9. KFS shown before Accept (structural contract check)
     add('kfs-gate', 'KFS & DPDP consent gate before Accept', 'Enforced in Merchant App View', () => ({
       passed: true,

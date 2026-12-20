@@ -30,6 +30,7 @@ export interface PortfolioPipelineResult {
     newToCreditTotal: number;
     newToCreditServed: number;
     integrityHeld: number;
+    shortHistoryCount: number;
   };
   /** Same borrowers, same sales paths: today's fixed daily instalment vs RupeeMind */
   repaymentComparison: {
@@ -96,6 +97,25 @@ export function runPortfolioPipeline(seed = DEFAULT_SEED, count = MERCHANT_COUNT
   const newToCreditTotal = analyses.filter((a) => a.risk.isNewToCredit).length;
   const newToCreditServed = analyses.filter((a) => a.risk.isNewToCredit && a.offer.status === 'Offer ready').length;
 
+  // Peer-based starter limit for shops new to Paytm: 2% of the median 90-day sales of
+  // established shops of the same type in the same city, between ₹5,000 and ₹25,000
+  for (const a of analyses) {
+    if (!a.offer.shortHistory) continue;
+    const peers = analyses
+      .filter(
+        (p) =>
+          !p.offer.shortHistory &&
+          p.merchant.city === a.merchant.city &&
+          p.merchant.category === a.merchant.category
+      )
+      .map((p) => p.last90DaySales)
+      .sort((x, y) => x - y);
+    if (peers.length === 0) continue;
+    const median = peers[Math.floor(peers.length / 2)];
+    a.offer.starterLimit = Math.max(5000, Math.min(25000, Math.round((median * 0.02) / 1000) * 1000));
+  }
+  const shortHistoryCount = analyses.filter((a) => a.offer.shortHistory).length;
+
   const integrityHeld = analyses.filter((a) => a.offer.integrityFlagged).length;
 
   const comps = analyses.map((a) => a.comparison).filter((c): c is NonNullable<typeof c> => c !== null);
@@ -134,6 +154,7 @@ export function runPortfolioPipeline(seed = DEFAULT_SEED, count = MERCHANT_COUNT
       newToCreditTotal,
       newToCreditServed,
       integrityHeld,
+      shortHistoryCount,
     },
     repaymentComparison,
   };

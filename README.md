@@ -46,6 +46,20 @@ RupeeMind embeds four real, browser-trained ML models directly over daily Paytm 
 
 **The AI Test:** Remove the models and there is no timing, no gap-based size and no sales-linked repayment plan. Toggle **AI OFF** inside the app to see today's journey shown honestly: an always-on pre-approved limit repaid by a fixed daily instalment, with the same loan's numbers side by side.
 
+### Inside Paytm (concept page)
+
+Open the app at **`#paytm`** (or "Inside Paytm (concept)" in the sidebar) to see RupeeMind as an add-on inside Paytm for Business, in Paytm's blue theme. It sits under **Paytm for Business → Business Lending**, next to Merchant Loan and Business Loan, and shows:
+
+- a hero with a clickable Paytm for Business app mock (Credit tab: Pongal alert → offer → pay distributor → rewards),
+- the Paytm products it builds on (QR, Soundbox, daily settlements),
+- how it works in 4 steps, Murugan's live numbers, options vs moneylender, and the fixed-vs-flexible repayment chart,
+- the credit line on UPI with split payment, rewards on both sides, the Tamil Soundbox message (playable), the safeguards,
+- a table of exactly which Paytm surface each part plugs into.
+
+Other Paytm sections are shown only as non-functional navigation. The page carries a clear "concept, not an official Paytm page" label, uses no Paytm logo or brand assets, and has no sign-in or real payment forms.
+
+![Inside Paytm concept](docs/screenshots/inside-paytm.jpg)
+
 ### What the merchant sees
 
 - **How the gap is calculated, in four steps:** festival sales forecast → stock needed (1.5×) → cash in hand (last 30 days minus running costs, share kept) → gap. The assumptions are highlighted on screen; with real data they come from each shop's own spending.

@@ -325,4 +325,5 @@ export type ScreenId =
   | 'agent'
   | 'models'
   | 'business'
-  | 'selftest';
+  | 'selftest'
+  | 'paytm';

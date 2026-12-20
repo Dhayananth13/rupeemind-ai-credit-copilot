@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -9,6 +9,7 @@ import {
   MessageSquareText,
   PlayCircle,
   Smartphone,
+  Store,
   ToggleLeft,
   ToggleRight,
   X,
@@ -20,6 +21,7 @@ import { JUDGE_TOUR_STEPS, JudgeDemoTour } from './components/JudgeDemoTour.tsx'
 import { MerchantAppScreen } from './components/MerchantAppScreen.tsx';
 import { MerchantInsightScreen } from './components/MerchantInsightScreen.tsx';
 import { ModelPerformanceScreen } from './components/ModelPerformanceScreen.tsx';
+import { PaytmConceptScreen } from './components/PaytmConceptScreen.tsx';
 import { PortfolioScreen } from './components/PortfolioScreen.tsx';
 import { SelfTestScreen } from './components/SelfTestScreen.tsx';
 import type { ScreenId } from './types.ts';
@@ -32,12 +34,28 @@ const NAV_ITEMS: Array<{ id: ScreenId; label: string; icon: typeof LayoutDashboa
   { id: 'models', label: 'Model performance', icon: BarChart3 },
   { id: 'business', label: 'Business case & pilot', icon: BriefcaseBusiness },
   { id: 'selftest', label: 'Self-test', icon: CheckSquare },
+  { id: 'paytm', label: 'Inside Paytm (concept)', icon: Store },
 ];
 
 export default function App() {
   const pipeline = useMemo(() => getCachedPortfolio(), []);
 
-  const [screen, setScreen] = useState<ScreenId>('portfolio');
+  // Opening the app at #paytm shows the Paytm concept page directly
+  const [screen, setScreen] = useState<ScreenId>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#paytm' ? 'paytm' : 'portfolio'
+  );
+
+  useEffect(() => {
+    try {
+      const want = screen === 'paytm' ? '#paytm' : '';
+      if (window.location.hash !== want) {
+        window.history.replaceState(null, '', want || window.location.pathname + window.location.search);
+      }
+      if (screen === 'paytm') window.scrollTo(0, 0);
+    } catch {
+      /* history API unavailable in some embeds */
+    }
+  }, [screen]);
   const [selectedMerchantId, setSelectedMerchantId] = useState<string>(pipeline.hero.merchant.id);
   const [aiEnabled, setAiEnabled] = useState<boolean>(true);
   const [acceptedIds, setAcceptedIds] = useState<Record<string, boolean>>({});
@@ -76,6 +94,20 @@ export default function App() {
   const handleAcceptOffer = (merchantId: string) => {
     setAcceptedIds((prev) => ({ ...prev, [merchantId]: true }));
   };
+
+  if (screen === 'paytm') {
+    return (
+      <PaytmConceptScreen
+        pipeline={pipeline}
+        onExit={() => setScreen('portfolio')}
+        onOpenConsole={(target) => {
+          setSelectedMerchantId(pipeline.hero.merchant.id);
+          setAiEnabled(true);
+          setScreen(target);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#EEF4F5] text-[#0E3B43]">

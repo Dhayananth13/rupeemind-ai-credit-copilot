@@ -314,7 +314,7 @@ export function MerchantAppScreen({
 
                           <p className="mt-2 text-[11px] leading-relaxed text-[#587479]">
                             Pay in full or in parts. Interest runs only on credit used, and repayment as a share of daily sales frees the limit again.
-                            RBI {CREDIT_LINE_RULE.circular}: issued by a scheduled commercial or small finance bank (not payments banks, regional rural banks or NBFCs), to individuals, with prior consent; the bank&apos;s policy sets the terms. Loan money never goes into the wallet.
+                            RBI circular {CREDIT_LINE_RULE.circular}: issued by a scheduled commercial or small finance bank (not payments banks, regional rural banks or NBFCs), to individuals, with prior consent; the bank&apos;s policy sets the terms. Loan money never goes into the wallet.
                           </p>
                         </div>
                       );

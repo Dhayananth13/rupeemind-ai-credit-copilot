@@ -1,5 +1,39 @@
 import type { OfferResult } from '../types.ts';
 
+/**
+ * RBI circular RBI/2023-24/58, "Operation of Pre-Sanctioned Credit Lines at Banks through
+ * UPI" (September 04, 2023, updated February 12, 2025):
+ * - issued by a Scheduled Commercial Bank (payment banks and regional rural banks excluded;
+ *   small finance banks are no longer excluded);
+ * - to individuals, with the individual customer's prior consent;
+ * - the bank's Board-approved policy sets the terms (credit limit, period, rate of interest).
+ */
+export const CREDIT_LINE_RULE = {
+  circular: 'RBI/2023-24/58 (Sep 04, 2023, updated Feb 12, 2025)',
+  eligibleIssuers: ['Scheduled commercial bank', 'Small finance bank'],
+  excludedIssuers: ['Payments bank', 'Regional rural bank', 'NBFC'],
+  borrower: 'Individuals only (sole-proprietor shops); not companies or partnership firms',
+} as const;
+
+export const CREDIT_LINE_BANK = 'Partner Bank (illustrative scheduled commercial bank)';
+
+export type IssuerType = 'Scheduled commercial bank' | 'Small finance bank' | 'Payments bank' | 'Regional rural bank' | 'NBFC';
+export type BorrowerType = 'Individual' | 'Company' | 'Partnership firm';
+
+/** Whether a credit line on UPI is allowed for this issuer, borrower and consent state */
+export function creditLineAllowed(issuer: IssuerType, borrower: BorrowerType, consent: boolean): { allowed: boolean; reason: string } {
+  if (!(CREDIT_LINE_RULE.eligibleIssuers as readonly string[]).includes(issuer)) {
+    return { allowed: false, reason: `${issuer}s cannot issue credit lines on UPI under ${CREDIT_LINE_RULE.circular}.` };
+  }
+  if (borrower !== 'Individual') {
+    return { allowed: false, reason: 'Credit lines on UPI are issued to individuals only.' };
+  }
+  if (!consent) {
+    return { allowed: false, reason: 'The customer must give prior consent to link the credit line to UPI.' };
+  }
+  return { allowed: true, reason: 'Allowed: bank-issued credit line to an individual, with prior consent.' };
+}
+
 export interface SplitPayment {
   /** Paid from the merchant's own bank account via UPI */
   fromOwn: number;

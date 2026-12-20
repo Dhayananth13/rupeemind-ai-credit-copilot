@@ -28,6 +28,10 @@ export function RegulatoryPanel({ compact = false }: RegulatoryPanelProps) {
             <li>Funds flow directly between lender and merchant</li>
             <li>3-day cooling-off period with zero exit penalty</li>
             <li>Named grievance redressal officer in every offer</li>
+            <li>
+              Credit line on UPI (RBI/2023-24/58): scheduled commercial or small finance bank only, issued to individuals,
+              with prior consent; bank sets limit, period and rate
+            </li>
           </ul>
         </div>
 
@@ -61,6 +65,8 @@ export function RegulatoryPanel({ compact = false }: RegulatoryPanelProps) {
           <span>1. Lending-partner sign-off on automated daily-settlement deduction.</span>
           <span className="hidden text-[#9FB5B9] sm:inline" aria-hidden="true">·</span>
           <span>2. Explicit bureau pull consent timing at pre-offer discovery stage.</span>
+          <span className="hidden text-[#9FB5B9] sm:inline" aria-hidden="true">·</span>
+          <span>3. Partner bank to write sales-linked repayment and the slow-week pause into its credit-line terms.</span>
         </div>
       </div>
     </section>

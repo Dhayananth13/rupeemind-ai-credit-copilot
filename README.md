@@ -50,7 +50,7 @@ RupeeMind embeds four real, browser-trained ML models directly over daily Paytm 
 
 - **How the gap is calculated, in four steps:** festival sales forecast → stock needed (1.5×) → cash in hand (last 30 days minus running costs, share kept) → gap. The assumptions are highlighted on screen; with real data they come from each shop's own spending.
 - **His real options for the same money:** moneylender at 3% a month (₹3,060 for Murugan), distributor credit (often interest-free but limited to one supplier's goods and a short period), and RupeeMind (₹1,022). About ₹2,000 saved.
-- **Pay the distributor from a credit line on UPI, in full or in parts:** the limit works as a pre-sanctioned bank credit line on Paytm UPI, which RBI allows for scheduled commercial banks with the customer's consent. When Murugan pays his distributor he can split it (e.g. ₹80,000 order = ₹30,000 from his own account + ₹50,000 from the credit line, as two UPI payments) or pay in instalments. Interest runs only on credit used, and repayment as a share of daily sales frees the limit again. No card, and loan money never goes into the Paytm wallet (RBI does not allow wallets to be loaded from credit lines). This route needs a **bank** lending partner; without it, the loan goes to his own bank account as RBI digital lending rules require. Each payment's receipt shows the money went on stock and gives Paytm the purchase side of the shop for the first time.
+- **Pay the distributor from a credit line on UPI, in full or in parts:** the limit works as a pre-sanctioned bank credit line on Paytm UPI, which RBI allows under circular RBI/2023-24/58 (Sep 04, 2023, updated Feb 12, 2025): issued by a scheduled commercial or small finance bank (not payments banks, regional rural banks or NBFCs), to individuals (so sole-proprietor shops), with the customer's prior consent, on terms the bank's Board-approved policy sets. The app asks for that consent explicitly before the credit line can be used. When Murugan pays his distributor he can split it (e.g. ₹80,000 order = ₹30,000 from his own account + ₹50,000 from the credit line, as two UPI payments) or pay in instalments. Interest runs only on credit used, and repayment as a share of daily sales frees the limit again. No card, and loan money never goes into the Paytm wallet (RBI does not allow wallets to be loaded from credit lines). This route needs a **bank** lending partner; without it, the loan goes to his own bank account as RBI digital lending rules require. Each payment's receipt shows the money went on stock and gives Paytm the purchase side of the shop for the first time.
 - **Rewards that grow both sides, without encouraging over-borrowing:** merchants earn points for paying suppliers through Paytm (same rate from own money or credit, capped at 500 points a month) and a cheaper, larger next limit for repaying on time (+20% limit, −0.25 points APR). Distributors earn points for being paid through Paytm plus 200 points for each shop they bring in. The business case screen estimates two-sided growth (default: 1,000 distributors × 40 shops × 20% = 8,000 new merchants) and the worst-case monthly reward budget. All reward values are illustrative team estimates.
 - **Shops new to Paytm:** under 6 months of QR history means no forecast-based offer yet, with the reason shown. Instead, a small starter limit based on similar shops (same type, same city) that grows as history builds.
 
@@ -244,7 +244,8 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 - **DPDP Act compliance:** Explicit purpose-limited consent checkbox before Accept, plain-language score explanations, and human review pathway for declined merchants.
 - **Slow-week pause is a contract term, not a later change:** written into the KFS at sanction (2% of sales, max 10 days per loan, tenure may extend up to 30 days, no extra interest or fee), so it is not a restructuring decided after the fact. The lender sets and owns the rule.
 - **APR:** all-inclusive, computed on the reference daily schedule with the fee deducted at disbursal. Pauses add no cost, so the effective rate can only fall.
-- **Open questions for sign-off:** lending-partner sign-off on sales-linked deduction and the pause clause; KFS format for variable tenure; bureau-pull consent timing at pre-offer discovery.
+- **Credit line on UPI (RBI/2023-24/58):** bank partner (scheduled commercial or small finance bank), individuals only, prior consent captured in-app; the bank sets limit, period and rate.
+- **Open questions for sign-off:** lending-partner sign-off on sales-linked deduction and the pause clause; partner bank writing sales-linked repayment and the pause into its credit-line terms; KFS format for variable tenure; bureau-pull consent timing at pre-offer discovery.
 
 ---
 
@@ -356,7 +357,7 @@ npm start
 
 ## 13. Testing
 
-### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 18 tests)
+### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 19 tests)
 
 1. `generate`: same seed produces identical data, 1,000 merchants, and hero exists.
 2. `forecast`: portfolio backtest MAPE `< 15%` and 80% CI covers `≥ 70%` of actuals.
@@ -375,7 +376,8 @@ npm start
 15. `options`: a moneylender at 3% a month costs more than RupeeMind; the gap steps add up exactly.
 16. `credit line`: splits a distributor payment between own money and the limit, pays in parts, cost only on credit used.
 17. `rewards`: points depend only on total supplier payments and are capped; on-time repayment raises the next limit and lowers APR; growth estimate adds up.
-18. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
+18. `credit line rules`: only scheduled commercial or small finance banks, only individuals, only with prior consent (RBI/2023-24/58).
+19. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
 
 ### In-App Self-Test (`src/components/SelfTestScreen.tsx` — 12 checks)
 

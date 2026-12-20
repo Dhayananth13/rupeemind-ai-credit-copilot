@@ -398,6 +398,10 @@ export function BusinessCaseScreen({ pipeline }: BusinessCaseScreenProps) {
                 <td className="px-4 py-3">APR computed on the reference daily schedule with the fee deducted at disbursal; pauses add no cost, so APR can only fall. Format to confirm with partner.</td>
               </tr>
               <tr>
+                <td className="px-4 py-3 font-medium text-[#0E3B43]">Credit line on UPI eligibility</td>
+                <td className="px-4 py-3">Per RBI/2023-24/58: partner must be a scheduled commercial or small finance bank (not a payments bank, RRB or NBFC); only for individuals, so sole-proprietor shops; prior consent captured in-app; the bank&apos;s policy sets limit, period and rate. Others get the loan in their own bank account instead.</td>
+              </tr>
+              <tr>
                 <td className="px-4 py-3 font-medium text-[#0E3B43]">Paytm sees only part of the shop&apos;s sales</td>
                 <td className="px-4 py-3">Bureau data with consent; a falling Paytm QR share after the loan is itself a risk signal; bank statements only with consent.</td>
               </tr>

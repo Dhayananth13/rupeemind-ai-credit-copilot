@@ -9,7 +9,7 @@ import { generateAgentMessage } from '../ai/agent.ts';
 import { runPortfolioPipeline } from '../ai/pipeline.ts';
 import { computeApr } from '../ai/apr.ts';
 import { checkVolumeIntegrity } from '../ai/integrity.ts';
-import { splitDistributorPayment } from '../ai/creditline.ts';
+import { creditLineAllowed, splitDistributorPayment } from '../ai/creditline.ts';
 import { distributorRewards, estimateGrowth, merchantRewards } from '../ai/rewards.ts';
 
 describe('RupeeMind core AI pipeline', () => {
@@ -223,6 +223,16 @@ describe('RupeeMind core AI pipeline', () => {
     expect(g.shopsReached).toBe(40000);
     expect(g.newMerchants).toBe(8000);
     expect(g.monthlyRewardBudgetINR).toBeGreaterThan(0);
+  });
+
+  it('credit line on UPI: only banks, only individuals, only with prior consent (RBI/2023-24/58)', () => {
+    expect(creditLineAllowed('Scheduled commercial bank', 'Individual', true).allowed).toBe(true);
+    expect(creditLineAllowed('Small finance bank', 'Individual', true).allowed).toBe(true);
+    expect(creditLineAllowed('Payments bank', 'Individual', true).allowed).toBe(false);
+    expect(creditLineAllowed('Regional rural bank', 'Individual', true).allowed).toBe(false);
+    expect(creditLineAllowed('NBFC', 'Individual', true).allowed).toBe(false);
+    expect(creditLineAllowed('Scheduled commercial bank', 'Company', true).allowed).toBe(false);
+    expect(creditLineAllowed('Scheduled commercial bank', 'Individual', false).allowed).toBe(false);
   });
 
   it('gap detector matches hero threshold formula', () => {

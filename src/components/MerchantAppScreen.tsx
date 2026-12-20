@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { CheckCircle2, FileText, PauseCircle, Shield, X } from 'lucide-react';
 import { buildFallbackAgentMessage } from '../ai/agent.ts';
-import { splitDistributorPayment } from '../ai/creditline.ts';
+import { CREDIT_LINE_BANK, CREDIT_LINE_RULE, splitDistributorPayment } from '../ai/creditline.ts';
 import { REWARD_RULES, distributorRewards, merchantRewards } from '../ai/rewards.ts';
 import type { MerchantAnalysis } from '../types.ts';
 import { formatINR } from '../utils/format.ts';
@@ -42,6 +42,7 @@ export function MerchantAppScreen({
   const [orderAmount, setOrderAmount] = useState(80000);
   const [ownFunds, setOwnFunds] = useState(30000);
   const [creditUsed, setCreditUsed] = useState(0);
+  const [upiLinkConsent, setUpiLinkConsent] = useState(false);
   const [payments, setPayments] = useState<{ own: number; credit: number }[]>([]);
   const distributorName = `${merchant.city} ${merchant.category === 'kirana' ? 'Provision' : 'Trade'} Agencies (demo)`;
 
@@ -55,6 +56,7 @@ export function MerchantAppScreen({
     setOrderAmount(80000);
     setOwnFunds(30000);
     setCreditUsed(0);
+    setUpiLinkConsent(false);
     setPayments([]);
   }, [merchant.id]);
 
@@ -156,7 +158,7 @@ export function MerchantAppScreen({
                         className="mt-0.5 h-4 w-4 rounded border-[#8AA3A8] accent-[#0F7C7A]"
                       />
                       <span>
-                        Let me pay my distributor for {gap.festivalName} stock straight from this limit as a bank credit line on Paytm UPI, in full or in parts (optional).
+                        Let me pay my distributor for {gap.festivalName} stock straight from this limit as a bank credit line on Paytm UPI, in full or in parts (optional; for sole-proprietor shops).
                       </span>
                     </label>
 
@@ -183,12 +185,16 @@ export function MerchantAppScreen({
                     </div>
                     <p className="leading-relaxed">
                       {payDistributor
-                        ? `${formatINR(offer.loanAmount)} limit is live as a bank credit line on Paytm UPI. Use it only when you pay; nothing is drawn until then.`
+                        ? `${formatINR(offer.loanAmount)} limit approved as a pre-sanctioned credit line from ${CREDIT_LINE_BANK}. Link it to your UPI below to use it; nothing is drawn until you pay.`
                         : `${formatINR(offer.loanAmount - offer.processingFee)} credited by the lending partner directly to ${merchant.shopName}'s own bank account (as RBI digital lending rules require).`}{' '}
                       Repayment is {offer.dailyRepayPct}% of daily QR settlements on what you use, dropping to 2% in a slow week.
                     </p>
                     {payDistributor && (() => {
-                      const split = splitDistributorPayment(orderAmount, ownFunds, offer, creditUsed);
+                      const fullSplit = splitDistributorPayment(orderAmount, ownFunds, offer, creditUsed);
+                      // Without prior consent to link the credit line to UPI, only own money can be used
+                      const split = upiLinkConsent
+                        ? fullSplit
+                        : { ...fullSplit, fromCredit: 0, shortfall: fullSplit.shortfall + fullSplit.fromCredit, estCost: 0 };
                       return (
                         <div className="rounded-lg border border-[#B8DEDC] bg-white p-3 text-[#0E3B43]">
                           <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">Pay your distributor</div>
@@ -196,6 +202,18 @@ export function MerchantAppScreen({
                           <div className="mt-0.5 text-[#587479]">
                             Credit line on UPI · {formatINR(offer.loanAmount - creditUsed)} of {formatINR(offer.loanAmount)} unused
                           </div>
+
+                          <label className="mt-2 flex items-start gap-2 rounded-md border border-[#F4D9AE] bg-[#FFFBF4] p-2 text-[11px] text-[#6B4A10]">
+                            <input
+                              type="checkbox"
+                              checked={upiLinkConsent}
+                              onChange={(e) => setUpiLinkConsent(e.target.checked)}
+                              className="mt-0.5 h-3.5 w-3.5 accent-[#0F7C7A]"
+                            />
+                            <span>
+                              <strong>Required by RBI:</strong> I, as an individual, consent to link this pre-sanctioned credit line from {CREDIT_LINE_BANK} to my UPI ID for payments to merchants. The bank sets the limit, period and interest.
+                            </span>
+                          </label>
 
                           <div className="mt-2 grid grid-cols-2 gap-2">
                             <label className="block">
@@ -226,7 +244,7 @@ export function MerchantAppScreen({
                             <div className="flex justify-between"><span>1 · From my bank account</span><span className="font-semibold">{formatINR(split.fromOwn)}</span></div>
                             <div className="flex justify-between"><span>2 · From credit line</span><span className="font-semibold text-[#0F7C7A]">{formatINR(split.fromCredit)}</span></div>
                             {split.shortfall > 0 && (
-                              <div className="flex justify-between text-[#E4572E]"><span>Not covered (above limit)</span><span className="font-semibold">{formatINR(split.shortfall)}</span></div>
+                              <div className="flex justify-between text-[#E4572E]"><span>{upiLinkConsent ? 'Not covered (above limit)' : 'Needs credit line link (consent above)'}</span><span className="font-semibold">{formatINR(split.shortfall)}</span></div>
                             )}
                             <div className="flex justify-between border-t border-[#E1ECEE] pt-1 text-[#587479]">
                               <span>Cost only on credit used</span><span>~{formatINR(split.estCost)}</span>
@@ -296,7 +314,7 @@ export function MerchantAppScreen({
 
                           <p className="mt-2 text-[11px] leading-relaxed text-[#587479]">
                             Pay in full or in parts. Interest runs only on credit used, and repayment as a share of daily sales frees the limit again.
-                            RBI allows pre-sanctioned bank credit lines on UPI (bank partner needed; loan money never goes into the wallet).
+                            RBI {CREDIT_LINE_RULE.circular}: issued by a scheduled commercial or small finance bank (not payments banks, regional rural banks or NBFCs), to individuals, with prior consent; the bank&apos;s policy sets the terms. Loan money never goes into the wallet.
                           </p>
                         </div>
                       );

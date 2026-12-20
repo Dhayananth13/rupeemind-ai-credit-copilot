@@ -50,7 +50,7 @@ RupeeMind embeds four real, browser-trained ML models directly over daily Paytm 
 
 - **How the gap is calculated, in four steps:** festival sales forecast → stock needed (1.5×) → cash in hand (last 30 days minus running costs, share kept) → gap. The assumptions are highlighted on screen; with real data they come from each shop's own spending.
 - **His real options for the same money:** moneylender at 3% a month (₹3,060 for Murugan), distributor credit (often interest-free but limited to one supplier's goods and a short period), and RupeeMind (₹1,022). About ₹2,000 saved.
-- **One-tap distributor payment:** the loan lands in the merchant's own bank account, as RBI digital lending rules require. He can then pay his distributor via Paytm UPI in one tap. That shows the money went on stock and gives Paytm the purchase side of the shop for the first time.
+- **Pay the distributor from a credit line on UPI, in full or in parts:** the limit works as a pre-sanctioned bank credit line on Paytm UPI, which RBI allows for scheduled commercial banks with the customer's consent. When Murugan pays his distributor he can split it (e.g. ₹80,000 order = ₹30,000 from his own account + ₹50,000 from the credit line, as two UPI payments) or pay in instalments. Interest runs only on credit used, and repayment as a share of daily sales frees the limit again. No card, and loan money never goes into the Paytm wallet (RBI does not allow wallets to be loaded from credit lines). This route needs a **bank** lending partner; without it, the loan goes to his own bank account as RBI digital lending rules require. Each payment's receipt shows the money went on stock and gives Paytm the purchase side of the shop for the first time.
 - **Shops new to Paytm:** under 6 months of QR history means no forecast-based offer yet, with the reason shown. Instead, a small starter limit based on similar shops (same type, same city) that grows as history builds.
 
 ---
@@ -310,6 +310,7 @@ Disbursal is money the lending partner lends, not Paytm revenue. Paytm earns a d
     ├── ai/
     │   ├── agent.ts
     │   ├── apr.ts
+    │   ├── creditline.ts
     │   ├── integrity.ts
     │   ├── forecast.ts
     │   ├── gap.ts
@@ -353,7 +354,7 @@ npm start
 
 ## 13. Testing
 
-### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 16 tests)
+### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 17 tests)
 
 1. `generate`: same seed produces identical data, 1,000 merchants, and hero exists.
 2. `forecast`: portfolio backtest MAPE `< 15%` and 80% CI covers `≥ 70%` of actuals.
@@ -370,7 +371,8 @@ npm start
 13. `integrity`: pumped or circular QR volume is held for review, never offered.
 14. `history`: shops under 6 months on Paytm get no offer, but a peer-based starter limit (₹5,000–₹25,000).
 15. `options`: a moneylender at 3% a month costs more than RupeeMind; the gap steps add up exactly.
-16. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
+16. `credit line`: splits a distributor payment between own money and the limit, pays in parts, cost only on credit used.
+17. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
 
 ### In-App Self-Test (`src/components/SelfTestScreen.tsx` — 12 checks)
 

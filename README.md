@@ -60,6 +60,10 @@ Other Paytm sections are shown only as non-functional navigation. The page carri
 
 ![Inside Paytm concept](docs/screenshots/inside-paytm.jpg)
 
+### Soundbox voice: Sarvam AI
+
+Gemini writes the message; **Sarvam AI's Bulbul** text-to-speech speaks it in the merchant's language (Tamil, Hindi, Telugu, Kannada, Marathi, English). The browser calls `/api/tts` on our server, which calls `https://api.sarvam.ai/text-to-speech` with the key kept server-side (`SARVAM_API_KEY`). Each returned clip is played in order. If Sarvam isn't configured or fails, the app uses the browser's built-in voice, so the demo never goes silent; the screen shows which voice played. Model and speaker can be changed with `SARVAM_MODEL` and `SARVAM_SPEAKER`.
+
 ### Prompt-injection safety
 
 Gemini only writes words; it never decides money. The limit, rate and tenure come from the forecast, the risk model and hard caps, and the Accept button and KFS always use those figures. The merchant chat (`src/ai/chatguard.ts`) adds three layers:
@@ -145,7 +149,7 @@ flowchart TB
         U1["Portfolio"]
         U2["Merchant insight"]
         U3["Merchant app with KFS and consent"]
-        U4["AI agent and Soundbox - speechSynthesis ta-IN, hi-IN"]
+        U4["AI agent and Soundbox - Sarvam Bulbul voice, browser fallback"]
         U5["Model performance"]
         U6["Business case and pilot"]
         U7["Self-test"]
@@ -192,7 +196,7 @@ sequenceDiagram
         Fallback->>Guard: "Verify APR, no threats, 8 AM to 7 PM"
         Guard-->>App: "Validated fallback response"
     end
-    App->>Voice: "Play via speechSynthesis ta-IN / hi-IN"
+    App->>Voice: "Speak via Sarvam AI Bulbul (/api/tts), browser voice if unavailable"
 ```
 
 ---
@@ -306,7 +310,8 @@ Disbursal is money the lending partner lends, not Paytm revenue. Paytm earns a d
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
 | Charts & Icons | Recharts, lucide-react |
 | AI / ML (in-browser) | Custom Holt-Winters additive forecasting, L2 logistic regression, gap detector, offer engine, repayment simulator |
-| Generative AI Agent | Express (`server.ts`) + `@google/genai` (`gemini-3.5-flash-lite`, structured JSON schema) + Web Speech API |
+| Generative AI Agent | Express (`server.ts`) + `@google/genai` (`gemini-3.5-flash-lite`, structured JSON schema) |
+| Voice (Soundbox) | **Sarvam AI Bulbul** text-to-speech (`bulbul:v3`, speaker `kavitha`) via `/api/tts` on the server; falls back to the browser voice |
 | Testing | Vitest 5 |
 
 ### Project Structure
@@ -367,6 +372,7 @@ Disbursal is money the lending partner lends, not Paytm revenue. Paytm earns a d
 npm install
 # Create .env.local with:
 # GEMINI_API_KEY="your_api_key_here"
+# SARVAM_API_KEY="your_sarvam_key"   # optional: Sarvam voice; without it the browser voice is used
 npm run dev
 npm test
 ```

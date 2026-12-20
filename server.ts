@@ -169,6 +169,74 @@ async function startServer() {
   });
 
   // 3. Merchant Q&A chat (strictly grounded in provided merchant data)
+  // Sarvam AI text-to-speech (Bulbul) for Soundbox voice in Indian languages.
+  // The API key stays on the server; the browser falls back to its own voice if this fails.
+  const SARVAM_LANG: Record<string, string> = {
+    Tamil: 'ta-IN',
+    Hindi: 'hi-IN',
+    Telugu: 'te-IN',
+    Kannada: 'kn-IN',
+    Marathi: 'mr-IN',
+    English: 'en-IN',
+  };
+  const SARVAM_MODEL = process.env.SARVAM_MODEL || 'bulbul:v3';
+  const SARVAM_SPEAKER = process.env.SARVAM_SPEAKER || 'kavitha';
+
+  app.get('/api/tts/status', (_req, res) => {
+    const key = process.env.SARVAM_API_KEY;
+    res.json({ sarvamConfigured: Boolean(key && key !== 'MY_SARVAM_API_KEY'), model: SARVAM_MODEL, speaker: SARVAM_SPEAKER });
+  });
+
+  app.post('/api/tts', async (req, res) => {
+    const key = process.env.SARVAM_API_KEY;
+    if (!key || key === 'MY_SARVAM_API_KEY') {
+      return res.status(503).json({ error: 'SARVAM_API_KEY not configured on server' });
+    }
+    const { text, language } = req.body ?? {};
+    if (typeof text !== 'string' || !text.trim()) {
+      return res.status(400).json({ error: 'Missing text' });
+    }
+    const languageCode = SARVAM_LANG[String(language)] || 'en-IN';
+    const base = {
+      text: text.trim().slice(0, 2500), // REST limit per request
+      model: SARVAM_MODEL,
+      speaker: SARVAM_SPEAKER,
+      pace: 0.95,
+      speech_sample_rate: 22050,
+    };
+
+    const call = async (body: Record<string, unknown>) =>
+      fetch('https://api.sarvam.ai/text-to-speech', {
+        method: 'POST',
+        headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
+      });
+
+    try {
+      // Current docs use language_code; older API versions used target_language_code.
+      let r = await call({ ...base, language_code: languageCode });
+      if (r.status === 400 || r.status === 422) {
+        r = await call({ ...base, target_language_code: languageCode });
+      }
+      if (!r.ok) {
+        const detail = (await r.text()).slice(0, 300);
+        console.error(`[Sarvam error] /api/tts status=${r.status}: ${detail}`);
+        return res.status(502).json({ error: `Sarvam TTS failed (${r.status})` });
+      }
+      const data = (await r.json()) as { audios?: string[] };
+      const audios = Array.isArray(data.audios) ? data.audios.filter((x) => typeof x === 'string' && x.length > 0) : [];
+      if (audios.length === 0) {
+        return res.status(502).json({ error: 'Sarvam TTS returned no audio' });
+      }
+      // Each item is a separate base64 WAV clip; the browser plays them in order
+      return res.json({ audios, mime: 'audio/wav', provider: 'sarvam', model: SARVAM_MODEL, speaker: SARVAM_SPEAKER, languageCode });
+    } catch (err) {
+      console.error('[Sarvam error] /api/tts', err);
+      return res.status(502).json({ error: 'Sarvam TTS request failed' });
+    }
+  });
+
   app.post('/api/gemini/merchant-chat', async (req, res) => {
     const ai = getGeminiClient();
     if (!ai) {

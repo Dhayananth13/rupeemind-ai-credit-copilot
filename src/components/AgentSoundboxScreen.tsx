@@ -8,6 +8,7 @@ import type {
   MerchantLanguage,
 } from '../types.ts';
 import { LANGUAGE_BCP47 } from '../utils/format.ts';
+import { speak, stopVoice, type VoiceProvider } from '../ai/voice.ts';
 import { LegacyLoanForm } from './LegacyLoanForm.tsx';
 
 interface AgentSoundboxScreenProps {
@@ -46,6 +47,7 @@ export function AgentSoundboxScreen({ analysis, aiEnabled, onTurnAiOn }: AgentSo
   const [result, setResult] = useState<AgentMessageResult | null>(null);
   const [loadingMsg, setLoadingMsg] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [voiceProvider, setVoiceProvider] = useState<VoiceProvider | null>(null);
 
   const [question, setQuestion] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
@@ -69,9 +71,7 @@ export function AgentSoundboxScreen({ analysis, aiEnabled, onTurnAiOn }: AgentSo
   }, [merchant.id, merchant.language, merchant.ownerName, merchant.shopName]);
 
   const stopSpeech = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopVoice();
     setSpeaking(false);
   };
 
@@ -101,32 +101,16 @@ export function AgentSoundboxScreen({ analysis, aiEnabled, onTurnAiOn }: AgentSo
       return;
     }
 
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      // Visual demo fallback when browser lacks speechSynthesis
-      setSpeaking(true);
-      globalThis.setTimeout(() => setSpeaking(false), 3200);
-      return;
-    }
-
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utter = new SpeechSynthesisUtterance(result.message);
-    const targetLocale = LANGUAGE_BCP47[language] || 'en-IN';
-    utter.lang = targetLocale;
-    utter.rate = 0.94;
-
-    const voices = synth.getVoices();
-    const matched = voices.find((v) => v.lang.toLowerCase().startsWith(targetLocale.slice(0, 2).toLowerCase()));
-    if (matched) {
-      utter.voice = matched;
-    }
-
-    utter.onstart = () => setSpeaking(true);
-    utter.onend = () => setSpeaking(false);
-    utter.onerror = () => setSpeaking(false);
-
+    // Sarvam AI (Bulbul) voice first; falls back to the browser voice if unavailable
     setSpeaking(true);
-    synth.speak(utter);
+    speak(result.message, language, (provider) => setVoiceProvider(provider)).then((provider) => {
+      setSpeaking(false);
+      if (provider === 'none') {
+        // Visual demo fallback when no voice is available at all
+        setSpeaking(true);
+        globalThis.setTimeout(() => setSpeaking(false), 3200);
+      }
+    });
   };
 
   const handleAsk = async (promptText: string) => {
@@ -237,6 +221,11 @@ export function AgentSoundboxScreen({ analysis, aiEnabled, onTurnAiOn }: AgentSo
 
               <div className="text-[11px] text-[#B7D5D9]">
                 {speaking ? `Speaking ${language}...` : LANGUAGE_BCP47[language]}
+                {voiceProvider && (
+                  <span className="mt-1 block text-[10px] opacity-80">
+                    {voiceProvider === 'sarvam' ? 'Voice: Sarvam AI (Bulbul)' : voiceProvider === 'browser' ? 'Voice: browser fallback' : ''}
+                  </span>
+                )}
               </div>
             </div>
           </div>

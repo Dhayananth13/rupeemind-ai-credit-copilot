@@ -23,6 +23,7 @@ import { buildFallbackAgentMessage } from '../ai/agent.ts';
 import { CREDIT_LINE_RULE, splitDistributorPayment } from '../ai/creditline.ts';
 import { REWARD_RULES, distributorRewards, merchantRewards } from '../ai/rewards.ts';
 import { formatINR } from '../utils/format.ts';
+import { speak, stopVoice } from '../ai/voice.ts';
 
 /** Paytm-like palette used for the concept page (colours only; no logos or brand assets) */
 const NAVY = '#002E6E';
@@ -52,20 +53,17 @@ export function PaytmConceptScreen({ pipeline, onExit, onOpenConsole }: PaytmCon
   const saved = Math.max(0, offer.moneylenderCost - offer.totalCost);
   const rc = pipeline.repaymentComparison;
 
+  const [voiceLabel, setVoiceLabel] = useState('');
   const playVoice = () => {
-    try {
-      const synth = window.speechSynthesis;
-      if (!synth) return;
-      synth.cancel();
-      const u = new SpeechSynthesisUtterance(voice.message);
-      u.lang = 'ta-IN';
-      u.rate = 0.95;
-      u.onend = () => setSpeaking(false);
-      setSpeaking(true);
-      synth.speak(u);
-    } catch {
+    if (speaking) {
+      stopVoice();
       setSpeaking(false);
+      return;
     }
+    setSpeaking(true);
+    speak(voice.message, 'Tamil', (p) =>
+      setVoiceLabel(p === 'sarvam' ? 'Voice: Sarvam AI (Bulbul)' : p === 'browser' ? 'Voice: browser fallback' : '')
+    ).then(() => setSpeaking(false));
   };
 
   const navItems = ['Recharge & Bills', 'Ticket Booking', 'Payments & Services', 'Paytm for Business', 'Company'];
@@ -483,8 +481,9 @@ export function PaytmConceptScreen({ pipeline, onExit, onOpenConsole }: PaytmCon
               className="mt-5 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"
               style={{ background: SKY, color: NAVY }}
             >
-              <Volume2 className="h-4 w-4" /> {speaking ? 'Playing…' : 'Hear it in Tamil'}
+              <Volume2 className="h-4 w-4" /> {speaking ? 'Stop' : 'Hear it in Tamil'}
             </button>
+            <p className="mt-2 text-[11px] text-[#9FB4D8]">{voiceLabel || 'Voice by Sarvam AI (Bulbul), with browser fallback'}</p>
           </div>
           <div className="rounded-2xl bg-white/10 p-5">
             <p className="text-base leading-relaxed">{voice.message}</p>

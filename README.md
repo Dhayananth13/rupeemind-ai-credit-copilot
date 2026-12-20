@@ -15,13 +15,13 @@ Theme 3: Credit · Problem statement: Credit for the merchant and the micro-ente
 
 > **Prototype with synthetic data. Not an official Paytm product.**
 
-**Live demo:** `<DEMO_URL>`
-
 ---
 
 ## 1. The Problem
 
-Micro-merchants run on tight daily cash cycles and face predictable inventory crunches right before peak festivals like Diwali. Most traditional lenders require formal credit bureau files and collect rigid monthly EMIs that collide with slow sales weeks. Because of this gap, millions of steady QR-first shopkeepers either stay unserved or turn to expensive informal lenders.
+Paytm and its peers already pre-approve merchants from their QR transactions and collect repayment as a **fixed equated daily instalment (EDI)** swept from settlements. That works in a normal week. In a slow week the same amount is still taken, and a short day rolls into the next day's sweep. Stressed merchants then move sales to another QR or into cash so the sweep can't catch them, and borrow elsewhere. That hurts the merchant, Paytm's payment volume and the lending partner's book at once.
+
+The offer itself is also always on: sized as a multiple of past sales, not timed or sized to the cash gap that a festival creates.
 
 | Metric | Value | Source |
 | :--- | :--- | :--- |
@@ -29,7 +29,7 @@ Micro-merchants run on tight daily cash cycles and face predictable inventory cr
 | Estimated MSME credit gap | **~₹30 lakh crore** | SIDBI |
 | Informal lender interest rates | **30–60% per year** | Market benchmark |
 
-**Murugan Stores (Madurai):** Murugan runs a steady kirana shop with 26 months of Paytm QR sales and an active Soundbox, yet has no bureau history (`new-to-credit`). Eighteen days before Diwali he faces a ₹47,478 inventory cash gap that a traditional bureau-only loan form would miss or reject.
+**Murugan Stores (Madurai):** a steady kirana shop with 26 months of Paytm QR sales, an active Soundbox, 96% on-time bill and recharge payments, and no bureau history (`new-to-credit`, no past formal loans). Eighteen days before Pongal his forecast shows a ₹50,992 stock-cash gap. On a fixed daily instalment, the post-Pongal slow week would take up to 17.3% of a day's sales.
 
 ---
 
@@ -39,11 +39,12 @@ RupeeMind embeds four real, browser-trained ML models directly over daily Paytm 
 
 | Stage | What RupeeMind Does | Concrete Outcome |
 | :--- | :--- | :--- |
-| **Predict** | Forecasts 30-day QR collections via Holt-Winters additive modeling and compares festival stock need against retained cash | Flags cash gaps before they hit (27.9% of merchants; Murugan Stores 18 days ahead) |
-| **Offer** | Scores creditworthiness from QR behavior (including new-to-credit merchants) and sizes a partner loan capped by 90-day sales | Pre-sized ₹47,000 offer over 60 days, 22.5% APR, gated by mandatory KFS and DPDP consent |
-| **Auto-repay & nudge** | Collects repayment as a small % of daily QR settlements (≤ 12%), auto-pauses to 2% during slow weeks, and nudges via Soundbox | Zero fixed-EMI shock; respectful reminders in 6 Indian languages between 8 AM and 7 PM |
+| **Predict** | Forecasts 30-day QR collections (Holt-Winters) against a regional festival calendar (Pongal, Makar Sankranti) and compares stock need with retained cash | Flags cash gaps before they hit (29.1% of merchants; Murugan Stores 18 days before Pongal) |
+| **Check** | Integrity check on payer concentration and round-amount payments | 25 merchants with pumped or circular QR volume held for human review, never auto-offered |
+| **Offer** | Scores creditworthiness from QR behaviour (including new-to-credit merchants) and sizes a partner loan to the gap, capped by 90-day sales and risk | ₹51,000 over 60 days at **23.9% APR computed on the actual daily cash flows**, gated by mandatory KFS and DPDP consent |
+| **Repay & nudge** | Repayment is a % of daily QR settlements (≤ 12%); drops to 2% when 2 of the last 3 days run 30%+ below forecast, for at most 10 days per loan, at no extra cost; Soundbox nudges | Same loan, same sales: peak share of sales 17.3% → 8.3%; across 202 borrowers, arrears days 52 → 0 and days taking >12% of sales 1,106 → 0. Trade-off: loans close ~10 days later |
 
-**The AI Test:** Remove the models and there is no offer, no loan size and no repayment plan. Toggle **AI OFF** inside the app to confirm it reverts to today's generic "Apply for loan" form with a fixed EMI and no forecast.
+**The AI Test:** Remove the models and there is no timing, no gap-based size and no sales-linked repayment plan. Toggle **AI OFF** inside the app to see today's journey shown honestly: an always-on pre-approved limit repaid by a fixed daily instalment, with the same loan's numbers side by side.
 
 ---
 
@@ -55,7 +56,9 @@ flowchart LR
     B --> C{"Gap detected?"}
     C -- "No" --> D["Keep monitoring"]
     C -- "Yes" --> E["Risk score"]
-    E --> F{"Score at least 55?"}
+    E --> X{"QR volume looks genuine?"}
+    X -- "No" --> Y["Hold for human review"]
+    X -- "Yes" --> F{"Score at least 55?"}
     F -- "No" --> G["Decline with reasons and improvement tip"]
     F -- "Yes" --> H["Offer sizing"]
     H --> I["Notification on Paytm for Business and Soundbox voice"]
@@ -64,7 +67,7 @@ flowchart LR
     K --> L["Lending partner disburses"]
     L --> M["Daily auto-repay as % of settlements"]
     M --> N{"Slow week?"}
-    N -- "Yes" --> O["Pause at 2%"]
+    N -- "Yes" --> O["Drop to 2% (max 10 days)"]
     O --> M
     N -- "No" --> P["Loan closed"]
     P --> Q["Repeat borrower"]
@@ -168,16 +171,24 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 
 | Metric | Target | Observed Value |
 | :--- | :--- | :--- |
-| Portfolio forecast backtest MAPE | `< 15.0%` | **12.9%** (median 11.3%) |
-| 80% prediction interval coverage | `≥ 70.0%` | **90.6%** |
-| Hero merchant (Murugan Stores) MAPE | `< 15.0%` | **4.7%** (100% CI coverage) |
-| Risk model ROC AUC (test set) | `≥ 0.750` | **0.904** |
-| Risk model accuracy (test set) | — | **86.5%** (200 held-out merchants) |
-| Flagged cash-gap share (next 30 days) | `20% – 45%` | **27.9%** (279 / 1,000 merchants) |
-| Offers generated / Approval rate | — | **190 offers** / **68.1%** of flagged gaps (₹41.1 L total value) |
-| New-to-credit merchants served | — | **77** of 371 no-bureau merchants |
-| Max daily repayment % across offers | `≤ 12.0%` | **11.2%** (range ₹10,000 – ₹89,000) |
-| Hero offer (Murugan Stores) | — | **₹47,000**, 60 days, **7.9%/day**, **22.5% APR**, ₹1,739 total cost |
+| Portfolio forecast backtest MAPE | `< 15.0%` | **12.9%** |
+| 80% prediction interval coverage | `≥ 70.0%` | **90.8%** |
+| Hero merchant (Murugan Stores) MAPE | `< 15.0%` | **4.5%** |
+| Risk model ROC AUC (test set) | `≥ 0.750` | **0.916** (see note below) |
+| Risk model accuracy (test set) | — | **86%** (200 held-out merchants) |
+| Flagged cash-gap share (next 30 days) | `20% – 45%` | **29.1%** (291 / 1,000 merchants) |
+| Offers generated / approval rate | — | **202 offers** / **69.4%** of flagged gaps (₹46.5 L total value) |
+| Held for integrity review | — | **25** merchants (pumped or circular QR volume) |
+| New-to-credit merchants served | — | **83** of 373 no-bureau merchants |
+| APR range (all-inclusive, on cash flows) | `≤ 32%` | **23.9% – 32%** by risk band |
+| Max daily repayment % across offers | `≤ 12.0%` | **11.3%** (offers ₹10,000 – ₹96,000) |
+| Max pause days used | `≤ 10` | **10** |
+| Hero offer (Murugan Stores) | — | **₹51,000**, 60 days, **8.3% of daily sales**, **23.9% APR**, ₹1,022 total cost |
+| Fixed daily vs RupeeMind (202 borrowers) | — | arrears days **52 → 0**; days taking >12% of sales **1,106 → 0**; ~₹1,898 more cash per shop in the slow week; loans close **10.2 days later** |
+
+> **Read the model numbers honestly.** The synthetic default labels are generated from the same kinds of signals the risk model learns from, so a high AUC here proves the pipeline works end to end, not real-world accuracy. Week 0 of the pilot retrains and validates every model on Paytm's anonymised sample.
+
+**Why the APR changed:** an earlier version annualised cost as a flat rate (`cost ÷ loan × 365 ÷ tenure`). On a loan repaid daily the merchant holds the full amount only on day 1, so that understates the true rate by about half. `src/ai/apr.ts` now computes the internal rate of return on the actual cash flows (fee deducted at disbursal, daily repayments), as the RBI Key Fact Statement requires, and prices by risk band (24% / 28% / 32%).
 
 ---
 
@@ -187,21 +198,19 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 | :- | :--- | :--- |
 | 1 | **Portfolio** | Live KPIs across 1,000 merchants, search, city/category/language/status filters, sortable table, and Murugan Stores shortcut |
 | 2 | **Merchant insight** | 180-day sales + 30-day Holt-Winters forecast with 80% band, gap marker, risk gauge with top 3 reasons, offer card, Gemini decision explainer, regulatory panel |
-| 3 | **Merchant app** | Phone-frame Paytm for Business view with localized notification, mandatory KFS sheet, DPDP consent checkbox, Accept gate, and flexible repayment simulator chart |
+| 3 | **Merchant app** | Phone-frame Paytm for Business view with localized notification, mandatory KFS sheet (APR on cash flows, pause cap, extension limit), DPDP consent checkbox, Accept gate, repayment simulator, and the **same loan, same sales: fixed daily vs RupeeMind** comparison |
 | 4 | **AI agent & Soundbox** | 4 message types, 6 Indian languages, animated Soundbox voice playback, automated guardrail badges, and grounded merchant Q&A chat |
 | 5 | **Model performance** | Portfolio & hero backtest MAPE, ROC AUC, 10-bucket calibration curve, logistic regression feature weights, and 10 sample test predictions vs. actual labels |
-| 6 | **Business case & pilot** | Editable size-of-prize calculator (team estimate), Madurai 45-day A/B pilot simulator with PROVES/KILLS decision rule, and regulatory summary |
-| 7 | **Self-test** | Runs all 12 QA checks live in the browser with observed values, timings, and PASS/FAIL badges |
+| 6 | **Business case & pilot** | Size-of-prize calculator with Paytm revenue at an editable distribution fee (team estimate), Madurai 45-day pilot over Pongal decided by one metric (30+ DPD), simulation evidence, key risks table, regulatory summary |
+| 7 | **Self-test** | Runs all 16 QA checks live in the browser with observed values, timings, and PASS/FAIL badges |
 
 ### Screenshots
 
-- Portfolio view: `docs/screenshots/portfolio.png`
-- Merchant insight (Murugan Stores): `docs/screenshots/merchant-insight.png`
-- Merchant app & KFS sheet: `docs/screenshots/merchant-app.png`
-- AI agent & Soundbox: `docs/screenshots/agent-soundbox.png`
-- Model performance: `docs/screenshots/model-performance.png`
-- Business case & pilot: `docs/screenshots/business-case.png`
-- Self-test: `docs/screenshots/self-test.png`
+| Merchant app: fixed daily vs RupeeMind | AI OFF: today's journey |
+| :--- | :--- |
+| ![Merchant app](docs/screenshots/merchant-app.jpg) | ![AI off](docs/screenshots/ai-off.jpg) |
+| **Business case, pilot and risks** | **Self-test: 16/16** |
+| ![Business case](docs/screenshots/business-case.jpg) | ![Self-test](docs/screenshots/self-test.jpg) |
 
 ---
 
@@ -209,7 +218,7 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 
 - **Data:** Daily Paytm QR settlement history reveals cash-flow regularity, seasonality, and festival surges even for merchants with no credit bureau file.
 - **Distribution:** Existing Paytm for Business app and active Paytm Soundbox base reach millions of merchants natively with zero cold acquisition cost.
-- **Repayment rail:** Automated percentage deduction from daily QR settlements aligns repayment with real sales and enables automatic slow-week pauses.
+- **Repayment rail:** Paytm already collects merchant-loan repayments from daily settlements. RupeeMind changes the fixed amount into a share of sales, which keeps stressed merchants on the Paytm QR instead of pushing them to another QR or cash.
 - **Proven merchant-lending engine:** Built on an established Lending Service Provider model connecting merchants directly to regulated bank/NBFC lending partners.
 
 ---
@@ -220,16 +229,20 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 - **RBI digital lending rules:** Mandatory Key Fact Statement (KFS) shown before Accept, upfront all-inclusive APR disclosure, direct lender-to-merchant fund flow, 3-day cooling-off period (zero exit penalty), and named grievance redressal officer in every offer.
 - **Fair collection practices:** Respectful, threat-free language enforced by automated guardrails and contact hours restricted strictly to **8 AM – 7 PM**.
 - **DPDP Act compliance:** Explicit purpose-limited consent checkbox before Accept, plain-language score explanations, and human review pathway for declined merchants.
-- **Open questions for sign-off:** Lending-partner sign-off on automated daily-settlement deduction; explicit bureau-pull consent timing at pre-offer discovery.
+- **Slow-week pause is a contract term, not a later change:** written into the KFS at sanction (2% of sales, max 10 days per loan, tenure may extend up to 30 days, no extra interest or fee), so it is not a restructuring decided after the fact. The lender sets and owns the rule.
+- **APR:** all-inclusive, computed on the reference daily schedule with the fee deducted at disbursal. Pauses add no cost, so the effective rate can only fall.
+- **Open questions for sign-off:** lending-partner sign-off on sales-linked deduction and the pause clause; KFS format for variable tenure; bureau-pull consent timing at pre-offer discovery.
 
 ---
 
 ## 10. Pilot Plan
 
-- **Scope:** 45-day controlled A/B test with **5,000 merchants in Madurai** (50/50 split).
-- **Treatment vs. Control:** AI-timed offers + flexible daily repayment + Tamil Soundbox nudges vs. today's generic fixed-EMI journey.
-- **PROVES (green):** Take-up **≥ 2× control**, on-time repayment **≥ control**, and 30-day delinquency **≤ control**.
-- **KILLS (red):** 30-day delinquency **> control**.
+- **Scope:** 45-day controlled A/B test with **5,000 merchants in Madurai**, timed to include **Pongal (mid-January)**, plus 30 days of repayment tracking. 50/50 random split of merchants with an existing pre-approved offer and 6+ months on the Paytm QR.
+- **Treatment vs. control:** AI-timed offers sized to the gap + sales-linked repayment with the capped pause + Tamil Soundbox nudges, vs. today's pre-approved offer with a fixed daily instalment.
+- **One metric:** share of loans 30+ days past due (30+ DPD).
+- **PROVES (green):** RupeeMind 30+ DPD at least **25% below** control.
+- **KILLS (red):** RupeeMind 30+ DPD **equal to or above** control, whatever the take-up.
+- **Also tracked:** loan take-up, Paytm QR share of the merchant's sales before vs after the loan, forecast accuracy, pause usage.
 
 ---
 
@@ -241,9 +254,10 @@ All metrics below are computed directly by running the in-browser pipeline (`src
 | Current loan penetration → Target | **~7% → 10%** (+3.0 percentage points) |
 | Incremental new borrowers | **~4.9 lakh** (4,92,000) |
 | Average ticket size | **₹2,00,000** |
-| Incremental annual disbursal | **~₹9,800 Cr** (`₹9,840 Cr` exact) |
+| Incremental disbursal (lent by partners) | **~₹9,800 Cr** (`₹9,840 Cr` exact) |
+| Paytm revenue at an assumed 2% distribution fee | **~₹197 Cr** (replace with the actual take rate) |
 
-*All business-case projections are labeled as team estimates inside the app and can be adjusted live.*
+Disbursal is money the lending partner lends, not Paytm revenue. Paytm earns a distribution fee on it, plus the payment volume it keeps on the QR. *All business-case projections are labelled as team estimates inside the app and can be adjusted live.*
 
 ---
 
@@ -283,6 +297,8 @@ All metrics below are computed directly by running the in-browser pipeline (`src
     │   └── generate.ts
     ├── ai/
     │   ├── agent.ts
+    │   ├── apr.ts
+    │   ├── integrity.ts
     │   ├── forecast.ts
     │   ├── gap.ts
     │   ├── offer.ts
@@ -325,7 +341,7 @@ npm start
 
 ## 13. Testing
 
-### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 9 tests)
+### Vitest Suite (`src/__tests__/rupeemind.test.ts` — 14 tests)
 
 1. `generate`: same seed produces identical data, 1,000 merchants, and hero exists.
 2. `forecast`: portfolio backtest MAPE `< 15%` and 80% CI covers `≥ 70%` of actuals.
@@ -335,7 +351,12 @@ npm start
 6. `offer`: amount within `₹10,000–₹5,00,000`, repay `≤ 12%`, score `< 55` declined with reasons, APR `> 0`.
 7. `repay`: slow-week pause triggers (`2%`) and hero loan is fully repaid.
 8. `agent`: fallback returns valid JSON when disabled, offer mentions APR, reminders stay inside 8–19 h.
-9. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
+9. `data`: new-to-credit merchants have no past formal loans; festival dates follow the regional calendar.
+10. `apr`: computed on daily cash flows, higher than a flat calculation, within risk-band pricing.
+11. `repay`: pause days never exceed the KFS cap.
+12. `compare`: same sales path, the fixed daily instalment squeezes more days than RupeeMind and RupeeMind has no arrears.
+13. `integrity`: pumped or circular QR volume is held for review, never offered.
+14. `gap detector`: matches hero threshold formula (`stockNeed > availableCash`).
 
 ### In-App Self-Test (`src/components/SelfTestScreen.tsx` — 12 checks)
 
@@ -353,6 +374,10 @@ npm start
 | 10 | KFS & DPDP consent gate before Accept | Enforced in Merchant App View |
 | 11 | Agent messages pass RBI guardrails | APR disclosed, no threats, 8 AM–7 PM |
 | 12 | Gemini fallback works when API disabled | Valid JSON schema returned offline |
+| 13 | Slow-week pause stays within KFS cap | ≤ 10 pause days on every loan |
+| 14 | APR on actual daily cash flows | Hero APR within risk-band pricing |
+| 15 | Fixed daily instalment vs RupeeMind | Fewer squeeze days, no arrears |
+| 16 | Pumped or circular QR volume held | Flagged merchants get no offer |
 
 ---
 

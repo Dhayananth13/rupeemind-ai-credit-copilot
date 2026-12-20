@@ -107,7 +107,20 @@ Trains an L2-regularized logistic regression classifier in the browser using gra
 Converts predicted gaps and risk scores into partner-ready working-capital offers (`₹10,000–₹5,00,000`, rounded to `₹1,000`). Applies risk-tier multipliers (`0.6 / 0.8 / 1.0`), enforces declines below score `55` or during active slow weeks with explicit improvement tips, selects the shortest tenure (`60`, `90`, or `120` days) whose daily repayment percentage stays `≤ 12%`, and computes all-inclusive annualized APR and total credit cost.
 
 ### `src/ai/repay.ts`
-Simulates day-by-day flexible repayment across the loan tenure using each merchant's projected daily QR collections and a post-Diwali slow-week stress scenario. Whenever trailing 3-day sales fall more than 30% below forecast, the daily deduction automatically drops to **2%** until sales recover, extending tenure within partner limits and reporting days to close, % of days paused, and total repaid.
+Builds one post-disbursal sales path per merchant (forecast, post-festival slow week, occasional quiet days) and runs two repayment models on it:
+
+- **RupeeMind:** a % of each day's sales. When 2 of the last 3 days run more than 30% below forecast, the deduction drops to **2%**, for at most **10 pause days per loan** (a KFS term). Tenure may extend up to 30 days at no extra cost.
+- **Today (fixed EDI):** the same loan repaid by a fixed equated daily instalment swept from settlements; a short day rolls into the next day's sweep.
+
+`compareRepayment` reports peak share of sales taken, days taking more than 12% of sales, arrears days, slow-week cash left and days to close for both, and the pipeline aggregates them across all borrowers.
+
+### `src/ai/apr.ts`
+
+All-inclusive APR as the internal rate of return on the actual cash flows (fee deducted at disbursal, equal daily repayments over the tenure), annualised. `interestForTargetApr` solves for the interest that hits a risk-band APR (24% / 28% / 32%).
+
+### `src/ai/integrity.ts`
+
+Flags QR volume that looks pumped or circular: more than 35% of 30-day value from the top 3 payers, or more than 50% of payments in round amounts. A flag holds the offer for human review; it never auto-offers.
 
 ### `src/ai/agent.ts`
 Client-side orchestration layer for all generative AI features (multilingual offer/reminder/slow-week/thank-you messages, 3-sentence credit decision explanations, and grounded merchant Q&A). Calls server proxy routes with a 15 s timeout, enforces local RBI guardrail verification (`mentionsAPR`, `noThreats`, `withinCallHours`), and falls back seamlessly to deterministic templates across Tamil, Hindi, Telugu, Kannada, Marathi, and English when the server or Gemini API is unavailable.

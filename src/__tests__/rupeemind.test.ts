@@ -9,6 +9,7 @@ import { generateAgentMessage } from '../ai/agent.ts';
 import { runPortfolioPipeline } from '../ai/pipeline.ts';
 import { computeApr } from '../ai/apr.ts';
 import { checkVolumeIntegrity } from '../ai/integrity.ts';
+import { splitDistributorPayment } from '../ai/creditline.ts';
 
 describe('RupeeMind core AI pipeline', () => {
   const merchants = generateMerchants(DEFAULT_SEED, 1000);
@@ -190,6 +191,20 @@ describe('RupeeMind core AI pipeline', () => {
     const g = pipeline.hero.gap;
     expect(g.stockNeed).toBe(Math.round(g.stockMultiplier * g.expectedFestivalSales7d));
     expect(g.gapAmount).toBe(g.stockNeed - g.availableCash);
+  });
+
+  it('credit line: splits a distributor payment between own money and the limit, cost only on credit used', () => {
+    const o = pipeline.hero.offer; // ₹51,000 limit
+    const first = splitDistributorPayment(80000, 30000, o);
+    expect(first.fromOwn).toBe(30000);
+    expect(first.fromCredit).toBe(50000);
+    expect(first.shortfall).toBe(0);
+    expect(first.limitLeft).toBe(1000);
+    expect(first.estCost).toBeLessThan(o.totalCost);
+    // Paying in parts: a second payment can only use what is left of the limit
+    const second = splitDistributorPayment(5000, 0, o, 50000);
+    expect(second.fromCredit).toBe(1000);
+    expect(second.shortfall).toBe(4000);
   });
 
   it('gap detector matches hero threshold formula', () => {

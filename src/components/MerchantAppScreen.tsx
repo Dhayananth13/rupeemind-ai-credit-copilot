@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { CheckCircle2, FileText, PauseCircle, Shield, X } from 'lucide-react';
 import { buildFallbackAgentMessage } from '../ai/agent.ts';
+import { splitDistributorPayment } from '../ai/creditline.ts';
 import type { MerchantAnalysis } from '../types.ts';
 import { formatINR } from '../utils/format.ts';
 import { LegacyLoanForm } from './LegacyLoanForm.tsx';
@@ -37,7 +38,10 @@ export function MerchantAppScreen({
   const [kfsViewed, setKfsViewed] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
   const [payDistributor, setPayDistributor] = useState(true);
-  const [distributorPaid, setDistributorPaid] = useState(false);
+  const [orderAmount, setOrderAmount] = useState(80000);
+  const [ownFunds, setOwnFunds] = useState(30000);
+  const [creditUsed, setCreditUsed] = useState(0);
+  const [payments, setPayments] = useState<{ own: number; credit: number }[]>([]);
   const distributorName = `${merchant.city} ${merchant.category === 'kirana' ? 'Provision' : 'Trade'} Agencies (demo)`;
 
   const isAccepted = Boolean(acceptedMerchantIds[merchant.id]);
@@ -47,7 +51,10 @@ export function MerchantAppScreen({
     setKfsViewed(false);
     setConsentChecked(false);
     setPayDistributor(true);
-    setDistributorPaid(false);
+    setOrderAmount(80000);
+    setOwnFunds(30000);
+    setCreditUsed(0);
+    setPayments([]);
   }, [merchant.id]);
 
   if (!aiEnabled) {
@@ -148,7 +155,7 @@ export function MerchantAppScreen({
                         className="mt-0.5 h-4 w-4 rounded border-[#8AA3A8] accent-[#0F7C7A]"
                       />
                       <span>
-                        After the money reaches my bank account, help me pay my distributor for {gap.festivalName} stock in one tap via Paytm UPI (optional).
+                        Let me pay my distributor for {gap.festivalName} stock straight from this limit as a bank credit line on Paytm UPI, in full or in parts (optional).
                       </span>
                     </label>
 
@@ -174,31 +181,89 @@ export function MerchantAppScreen({
                       Offer accepted &amp; flexible schedule active
                     </div>
                     <p className="leading-relaxed">
-                      {formatINR(offer.loanAmount - offer.processingFee)} credited by Shakti Finance NBFC directly to {merchant.shopName}&apos;s own bank account (as RBI digital lending rules require). Daily repayment starts at {offer.dailyRepayPct}% of QR settlements and drops to 2% if a slow week occurs.
+                      {payDistributor
+                        ? `${formatINR(offer.loanAmount)} limit is live as a bank credit line on Paytm UPI. Use it only when you pay; nothing is drawn until then.`
+                        : `${formatINR(offer.loanAmount - offer.processingFee)} credited by the lending partner directly to ${merchant.shopName}'s own bank account (as RBI digital lending rules require).`}{' '}
+                      Repayment is {offer.dailyRepayPct}% of daily QR settlements on what you use, dropping to 2% in a slow week.
                     </p>
-                    {payDistributor && (
-                      <div className="rounded-lg border border-[#B8DEDC] bg-white p-3 text-[#0E3B43]">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">Pay your distributor</div>
-                        <div className="mt-1 font-semibold">{distributorName}</div>
-                        <div className="mt-0.5 text-[#587479]">{gap.festivalName} stock order · Paytm UPI from your account</div>
-                        {distributorPaid ? (
-                          <div className="mt-2 flex items-center gap-1.5 font-semibold text-[#0B615F]">
-                            <CheckCircle2 className="h-4 w-4" /> Paid {formatINR(offer.loanAmount - offer.processingFee)} · receipt saved as proof of stock purchase
+                    {payDistributor && (() => {
+                      const split = splitDistributorPayment(orderAmount, ownFunds, offer, creditUsed);
+                      return (
+                        <div className="rounded-lg border border-[#B8DEDC] bg-white p-3 text-[#0E3B43]">
+                          <div className="text-[11px] font-semibold uppercase tracking-wide text-[#587479]">Pay your distributor</div>
+                          <div className="mt-1 font-semibold">{distributorName}</div>
+                          <div className="mt-0.5 text-[#587479]">
+                            Credit line on UPI · {formatINR(offer.loanAmount - creditUsed)} of {formatINR(offer.loanAmount)} unused
                           </div>
-                        ) : (
+
+                          <div className="mt-2 grid grid-cols-2 gap-2">
+                            <label className="block">
+                              <span className="text-[11px] text-[#587479]">This payment (₹)</span>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1000}
+                                value={orderAmount}
+                                onChange={(e) => setOrderAmount(Math.max(0, Number(e.target.value) || 0))}
+                                className="mt-0.5 w-full rounded-md border border-[#C6D8DB] px-2 py-1 text-xs tabular-nums"
+                              />
+                            </label>
+                            <label className="block">
+                              <span className="text-[11px] text-[#587479]">From my own money (₹)</span>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1000}
+                                value={ownFunds}
+                                onChange={(e) => setOwnFunds(Math.max(0, Number(e.target.value) || 0))}
+                                className="mt-0.5 w-full rounded-md border border-[#C6D8DB] px-2 py-1 text-xs tabular-nums"
+                              />
+                            </label>
+                          </div>
+
+                          <div className="mt-2 space-y-1 rounded-md bg-[#F5F9FA] p-2 tabular-nums">
+                            <div className="flex justify-between"><span>1 · From my bank account</span><span className="font-semibold">{formatINR(split.fromOwn)}</span></div>
+                            <div className="flex justify-between"><span>2 · From credit line</span><span className="font-semibold text-[#0F7C7A]">{formatINR(split.fromCredit)}</span></div>
+                            {split.shortfall > 0 && (
+                              <div className="flex justify-between text-[#E4572E]"><span>Not covered (above limit)</span><span className="font-semibold">{formatINR(split.shortfall)}</span></div>
+                            )}
+                            <div className="flex justify-between border-t border-[#E1ECEE] pt-1 text-[#587479]">
+                              <span>Cost only on credit used</span><span>~{formatINR(split.estCost)}</span>
+                            </div>
+                          </div>
+
                           <button
                             type="button"
-                            onClick={() => setDistributorPaid(true)}
-                            className="mt-2 w-full rounded-lg bg-[#0E3B43] px-3 py-2 text-xs font-semibold text-white hover:bg-[#16505A]"
+                            disabled={split.fromOwn + split.fromCredit === 0}
+                            onClick={() => {
+                              setPayments((prev) => [...prev, { own: split.fromOwn, credit: split.fromCredit }]);
+                              setCreditUsed((u) => u + split.fromCredit);
+                            }}
+                            className="mt-2 w-full rounded-lg bg-[#0E3B43] px-3 py-2 text-xs font-semibold text-white hover:bg-[#16505A] disabled:opacity-45"
                           >
-                            Pay {formatINR(offer.loanAmount - offer.processingFee)} via UPI (demo)
+                            Pay {formatINR(split.fromOwn + split.fromCredit)} as {split.fromOwn > 0 && split.fromCredit > 0 ? '2 UPI payments' : '1 UPI payment'} (demo)
                           </button>
-                        )}
-                        <p className="mt-2 text-[11px] text-[#587479]">
-                          The merchant chooses and approves this payment. It shows the money went on stock and lets Paytm see purchases, not only sales.
-                        </p>
-                      </div>
-                    )}
+
+                          {payments.length > 0 && (
+                            <ul className="mt-2 space-y-1">
+                              {payments.map((pmt, i) => (
+                                <li key={i} className="flex items-start gap-1.5 text-[#0B615F]">
+                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                  <span>
+                                    Payment {i + 1}: {formatINR(pmt.own + pmt.credit)} ({formatINR(pmt.own)} own + {formatINR(pmt.credit)} credit) · receipt saved
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+
+                          <p className="mt-2 text-[11px] leading-relaxed text-[#587479]">
+                            Pay in full or in parts. Interest runs only on credit used, and repayment as a share of daily sales frees the limit again.
+                            RBI allows pre-sanctioned bank credit lines on UPI (bank partner needed; loan money never goes into the wallet).
+                          </p>
+                        </div>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={onOpenAgent}

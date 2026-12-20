@@ -18,7 +18,7 @@ const FEATURE_META: FeatureMeta[] = [
   { key: 'salesVolatility', label: 'Sales volatility (CV)' },
   { key: 'monthsOnPaytm', label: 'Months active on Paytm QR' },
   { key: 'settlementRegularity', label: 'Settlement regularity' },
-  { key: 'onTimeRepaymentRate', label: 'On-time repayment history' },
+  { key: 'onTimeRepaymentRate', label: 'On-time payment record (loans or bills)' },
   { key: 'pastLoans', label: 'Past loans completed' },
   { key: 'hasSoundbox', label: 'Active Paytm Soundbox' },
   { key: 'bureauScore', label: 'Credit bureau score' },
@@ -117,11 +117,13 @@ function buildReasonText(meta: FeatureMeta, merchant: Merchant, raw: MerchantRaw
     case 'monthsOnPaytm':
       return impact >= 0
         ? `Steady Paytm QR history for ${merchant.monthsOnPaytm} months (${sign})`
-        : `Short Paytm QR tenure of ${merchant.monthsOnPaytm} months (${sign})`;
-    case 'onTimeRepaymentRate':
+        : `Paytm QR history of ${merchant.monthsOnPaytm} months, below the portfolio average (${sign})`;
+    case 'onTimeRepaymentRate': {
+      const what = merchant.bureauScore === null ? 'bill & recharge payments on Paytm' : 'loan instalments';
       return impact >= 0
-        ? `${Math.round(merchant.onTimeRepaymentRate * 100)}% on-time repayment record (${sign})`
-        : `Lower ${Math.round(merchant.onTimeRepaymentRate * 100)}% on-time repayment rate (${sign})`;
+        ? `${Math.round(merchant.onTimeRepaymentRate * 100)}% on-time ${what} (${sign})`
+        : `Only ${Math.round(merchant.onTimeRepaymentRate * 100)}% on-time ${what} (${sign})`;
+    }
     case 'settlementRegularity':
       return impact >= 0
         ? `${Math.round(raw.settlementRegularity * 100)}% active daily settlements (${sign})`
@@ -147,6 +149,7 @@ function buildReasonText(meta: FeatureMeta, merchant: Merchant, raw: MerchantRaw
         ? `Strong daily QR turnover (${sign})`
         : `Modest daily QR turnover (${sign})`;
     case 'pastLoans':
+      if (merchant.pastLoans === 0) return `No past formal loans (${sign})`;
       return impact >= 0
         ? `${merchant.pastLoans} prior loan cycles completed (${sign})`
         : `${merchant.pastLoans} past loans exposure (${sign})`;

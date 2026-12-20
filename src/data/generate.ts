@@ -41,6 +41,32 @@ const CITY_LANGUAGES: Record<City, MerchantLanguage[]> = {
   Hyderabad: ['Telugu', 'Telugu', 'Hindi', 'English'],
 };
 
+/**
+ * Regional festival calendar. A festival falls on the same date for every merchant
+ * in a region, so the shopping window is shared, not random per merchant.
+ * Pongal (Tamil Nadu) and Makar Sankranti (Karnataka, Telangana, Maharashtra) fall
+ * on the same mid-January days.
+ */
+export const FESTIVAL_DAYS_AHEAD = 18;
+const CITY_FESTIVAL: Record<City, string> = {
+  Madurai: 'Pongal',
+  Chennai: 'Pongal',
+  Coimbatore: 'Pongal',
+  Bengaluru: 'Makar Sankranti',
+  Pune: 'Makar Sankranti',
+  Hyderabad: 'Makar Sankranti',
+};
+
+/** Separate seeded stream for payer-pattern signals, so the main data stream is unchanged */
+function payerPattern(seed: number, index: number, isHero: boolean) {
+  const r = mulberry32(seed * 7919 + index * 104729 + 17);
+  // ~2.5% of merchants show signs of pumped or circular QR volume
+  const pumped = !isHero && r() < 0.025;
+  const topPayerSharePct = pumped ? 38 + Math.round(r() * 30) : 4 + Math.round(r() * 14);
+  const roundAmountSharePct = pumped ? 52 + Math.round(r() * 30) : 6 + Math.round(r() * 22);
+  return { topPayerSharePct, roundAmountSharePct };
+}
+
 const CATEGORIES: MerchantCategory[] = [
   'kirana',
   'food stall',
@@ -156,13 +182,17 @@ export function generateMerchants(seed: number = DEFAULT_SEED, count: number = M
     const hasSoundbox = isHero ? true : rand() < 0.8;
     const subscriptionPlan = isHero ? true : rand() < 0.9;
 
-    const pastLoans = isHero ? 1 : Math.floor(rand() * 5); // 0..4
+    let pastLoans = isHero ? 0 : Math.floor(rand() * 5); // 0..4
+    // On-time payment record: loan instalments for borrowers, bill and recharge
+    // payments made through Paytm for new-to-credit merchants
     const onTimeRepaymentRate = isHero
       ? 0.96
       : Math.round((0.55 + rand() * 0.45) * 100) / 100; // 0.55..1.0
 
     // 35% new-to-credit (null bureauScore)
     const isNewToCredit = isHero ? true : rand() < 0.35;
+    // A merchant with no bureau file cannot have completed formal loans
+    if (isNewToCredit) pastLoans = 0;
     const bureauScore: number | null = isNewToCredit
       ? null
       : Math.round(600 + rand() * 250);
@@ -217,9 +247,11 @@ export function generateMerchants(seed: number = DEFAULT_SEED, count: number = M
       ? 0.80
       : Math.round((0.78 + tenureBonus + (rand() - 0.30) * 0.42) * 100) / 100;
 
-    const upcomingFestivalDaysAhead = isHero ? 18 : 10 + Math.floor(rand() * 19); // 10..28
-    const upcomingFestivalLength = 10;
-    const upcomingFestivalName = 'Diwali';
+    // Draw kept so the seeded stream stays identical; the date now comes from the regional calendar
+    void rand();
+    const upcomingFestivalDaysAhead = FESTIVAL_DAYS_AHEAD;
+    const upcomingFestivalLength = 10; // festival shopping window
+    const upcomingFestivalName = CITY_FESTIVAL[city];
 
     const slowWeeks: SlowWeekWindow[] = [];
     if (isHero) {
@@ -305,6 +337,7 @@ export function generateMerchants(seed: number = DEFAULT_SEED, count: number = M
 
     const hiddenTrueDefaultProb = Math.min(0.96, Math.max(0.02, sigmoid(logit)));
     const defaulted = isHero ? 0 : rand() < hiddenTrueDefaultProb ? 1 : 0;
+    const { topPayerSharePct, roundAmountSharePct } = payerPattern(seed, i, isHero);
 
     merchants.push({
       id,
@@ -336,6 +369,8 @@ export function generateMerchants(seed: number = DEFAULT_SEED, count: number = M
       isHero,
       hiddenTrueDefaultProb,
       defaulted,
+      topPayerSharePct,
+      roundAmountSharePct,
     });
   }
 

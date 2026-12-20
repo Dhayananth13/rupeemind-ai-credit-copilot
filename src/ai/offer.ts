@@ -1,10 +1,16 @@
 import type { ForecastResult, GapResult, Merchant, OfferResult, RiskPrediction } from '../types.ts';
 import { formatINR } from '../utils/format.ts';
+import { computeApr, interestForTargetApr } from './apr.ts';
+import { checkVolumeIntegrity } from './integrity.ts';
 
 export const LENDING_PARTNER_NAME = 'Shakti Finance NBFC (Illustrative RBI-Registered Partner)';
 const MIN_LOAN = 10000;
 const MAX_LOAN = 500000;
 const MAX_DAILY_REPAY_PCT = 12; // 12% cap
+const PROCESSING_FEE_PCT = 0.005; // 0.5%, deducted at disbursal
+/** Lender rules written into the KFS: slow-week pause days are capped and cost nothing extra */
+export const PAUSE_CAP_DAYS = 10;
+export const MAX_EXTENSION_DAYS = 30;
 
 function getRiskMultiplier(score: number): number {
   if (score >= 85) return 1.0;
@@ -13,10 +19,11 @@ function getRiskMultiplier(score: number): number {
   return 0;
 }
 
-function getMonthlyRate(score: number): number {
-  if (score >= 85) return 0.0125; // 1.25% flat/month equivalent
-  if (score >= 70) return 0.0145;
-  return 0.017;
+/** Risk-based all-inclusive APR (illustrative partner pricing) */
+function getTargetApr(score: number): number {
+  if (score >= 85) return 24;
+  if (score >= 70) return 28;
+  return 32;
 }
 
 function estimateSettlementsForTenure(forecast: ForecastResult, tenureDays: 60 | 90 | 120): number {
@@ -43,6 +50,12 @@ export function buildOffer(
   const maxEligibleBySales = Math.round(last90DaySales * 0.25);
 
   const declineReasons: string[] = [];
+  const integrity = checkVolumeIntegrity(merchant);
+  if (integrity.flagged) {
+    declineReasons.push(
+      ...integrity.reasons.map((r) => `Held for human review: ${r}`)
+    );
+  }
   if (risk.score < 55) {
     declineReasons.push(
       `On-time repayment score (${risk.score}/100) is below the partner minimum threshold of 55.`
@@ -55,8 +68,9 @@ export function buildOffer(
   }
 
   if (declineReasons.length > 0) {
-    const improveTip =
-      risk.score < 55
+    const improveTip = integrity.flagged
+      ? 'A credit officer will review the payment pattern within 2 working days. Genuine shops are cleared and the offer is restored.'
+      : risk.score < 55
         ? 'Keep daily Paytm QR settlements active for the next 30 days and maintain consistent Soundbox activity to cross score 55.'
         : 'Wait for 7 days of normal QR collections after this slow week ends; eligibility automatically refreshes.';
     return {
@@ -75,6 +89,9 @@ export function buildOffer(
       partnerName: LENDING_PARTNER_NAME,
       declineReasons,
       improveTip,
+      pauseCapDays: PAUSE_CAP_DAYS,
+      maxExtensionDays: MAX_EXTENSION_DAYS,
+      integrityFlagged: integrity.flagged,
     };
   }
 
@@ -97,6 +114,9 @@ export function buildOffer(
         `No working-capital gap above ₹5,000 detected for ${gap.festivalName}.`,
       ],
       improveTip: `Monitoring daily settlements. An offer unlocks automatically if projected cash falls more than ₹5,000 short of stock need.`,
+      pauseCapDays: PAUSE_CAP_DAYS,
+      maxExtensionDays: MAX_EXTENSION_DAYS,
+      integrityFlagged: false,
     };
   }
 
@@ -106,8 +126,7 @@ export function buildOffer(
   const loanAmount = Math.max(MIN_LOAN, Math.min(MAX_LOAN, rounded));
 
   const tenures: Array<60 | 90 | 120> = [60, 90, 120];
-  const monthlyRate = getMonthlyRate(risk.score);
-  const processingFeePct = risk.score >= 85 ? 0.012 : 0.015;
+  const targetApr = getTargetApr(risk.score);
 
   let chosenTenure: 60 | 90 | 120 = 120;
   let chosenDailyPct = 0;
@@ -117,9 +136,8 @@ export function buildOffer(
   let chosenSettlements = 0;
 
   for (const tenure of tenures) {
-    const months = tenure / 30;
-    const interest = Math.round(loanAmount * monthlyRate * months);
-    const fee = Math.round(loanAmount * processingFeePct);
+    const fee = Math.round(loanAmount * PROCESSING_FEE_PCT);
+    const interest = interestForTargetApr(loanAmount, fee, tenure, targetApr);
     const totalCost = interest + fee;
     const settlements = estimateSettlementsForTenure(forecast, tenure);
     const dailyPct = ((loanAmount + totalCost) / Math.max(1, settlements)) * 100;
@@ -138,8 +156,8 @@ export function buildOffer(
 
   // Hard cap at 12%
   const cappedDailyRepayPct = Math.min(MAX_DAILY_REPAY_PCT, Math.round(chosenDailyPct * 10) / 10);
-  // Annualised all-inclusive APR
-  const apr = Math.round(((chosenTotalCost / loanAmount) * (365 / chosenTenure)) * 1000) / 10;
+  // All-inclusive APR on actual cash flows (fee deducted at disbursal, daily repayments)
+  const apr = computeApr(loanAmount, chosenFee, loanAmount + chosenInterest, chosenTenure);
 
   return {
     status: 'Offer ready',
@@ -157,5 +175,8 @@ export function buildOffer(
     partnerName: LENDING_PARTNER_NAME,
     declineReasons: [],
     improveTip: `Sized at ${formatINR(loanAmount)} (${Math.round(riskMultiplier * 100)}% risk factor) so daily deduction stays at ${cappedDailyRepayPct}% of QR sales.`,
+    pauseCapDays: PAUSE_CAP_DAYS,
+    maxExtensionDays: MAX_EXTENSION_DAYS,
+    integrityFlagged: false,
   };
 }

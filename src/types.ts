@@ -50,6 +50,15 @@ export interface Merchant {
   hiddenTrueDefaultProb: number;
   /** Synthetic ground-truth label (1 = defaulted, 0 = repaid on time) */
   defaulted: number;
+  /** Share of last-30-day QR value from the top 3 payers (circular-volume signal) */
+  topPayerSharePct: number;
+  /** Share of last-30-day QR payments in round amounts (₹500, ₹1,000 …) */
+  roundAmountSharePct: number;
+}
+
+export interface IntegrityCheck {
+  flagged: boolean;
+  reasons: string[];
 }
 
 export interface ForecastPoint {
@@ -172,6 +181,12 @@ export interface OfferResult {
   partnerName: string;
   declineReasons: string[];
   improveTip: string;
+  /** Most slow-week pause days allowed per loan (written into the KFS) */
+  pauseCapDays: number;
+  /** Most extra days the tenure can stretch because of pauses, at no extra cost */
+  maxExtensionDays: number;
+  /** True when the offer is held because QR volume looks pumped or circular */
+  integrityFlagged: boolean;
 }
 
 export interface RepaymentDayPoint {
@@ -199,6 +214,50 @@ export interface RepaymentSimulation {
   firstPauseDay: number | null;
 }
 
+export interface FixedEdiDayPoint {
+  day: number;
+  sales: number;
+  deduction: number;
+  arrears: number;
+  sharePct: number;
+  isSlowWeek: boolean;
+}
+
+export interface FixedEdiSimulation {
+  edi: number;
+  schedule: FixedEdiDayPoint[];
+  shortDays: number;
+  maxArrears: number;
+  daysToClose: number;
+  fullyRepaid: boolean;
+}
+
+export interface RepaymentModelSummary {
+  shortDays: number;
+  maxArrears: number;
+  daysToClose: number;
+  peakSharePct: number;
+  squeezeDays: number;
+  slowWeekCashLeft: number;
+}
+
+export interface RepaymentComparisonPoint {
+  day: number;
+  sales: number;
+  fixedCashLeft: number;
+  flexCashLeft: number;
+  fixedSharePct: number;
+  flexSharePct: number;
+  isSlowWeek: boolean;
+}
+
+export interface RepaymentComparison {
+  fixed: RepaymentModelSummary & { edi: number };
+  flex: RepaymentModelSummary & { daysPaused: number };
+  slowWeekCashGain: number;
+  chart: RepaymentComparisonPoint[];
+}
+
 export interface MerchantAnalysis {
   merchant: Merchant;
   forecast: ForecastResult;
@@ -206,6 +265,7 @@ export interface MerchantAnalysis {
   risk: RiskPrediction;
   offer: OfferResult;
   repayment: RepaymentSimulation | null;
+  comparison: RepaymentComparison | null;
   last90DaySales: number;
   avgDailySales: number;
 }

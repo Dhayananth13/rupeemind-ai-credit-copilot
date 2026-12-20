@@ -53,6 +53,23 @@ function getChannel(messageType: AgentMessageType, hasSoundbox: boolean): AgentM
   return 'Paytm for Business notification';
 }
 
+/** Festival name in the merchant's language (regional calendar: Pongal, Makar Sankranti) */
+const FESTIVAL_LOCAL: Record<string, Partial<Record<MerchantLanguage, string>>> = {
+  Pongal: { Tamil: 'பொங்கல்', Hindi: 'पोंगल', Telugu: 'పొంగల్', Kannada: 'ಪೊಂಗಲ್', Marathi: 'पोंगल' },
+  'Makar Sankranti': {
+    Tamil: 'மகர சங்கராந்தி',
+    Hindi: 'मकर संक्रांति',
+    Telugu: 'సంక్రాంతి',
+    Kannada: 'ಮಕರ ಸಂಕ್ರಾಂತಿ',
+    Marathi: 'मकर संक्रांत',
+  },
+  Diwali: { Tamil: 'தீபாவளி', Hindi: 'दिवाली', Telugu: 'దీపావళి', Kannada: 'ದೀಪಾವಳಿ', Marathi: 'दिवाळी' },
+};
+
+function festivalIn(name: string, language: MerchantLanguage): string {
+  return FESTIVAL_LOCAL[name]?.[language] ?? name;
+}
+
 export function buildFallbackAgentMessage(
   analysis: MerchantAnalysis,
   messageType: AgentMessageType,
@@ -68,6 +85,7 @@ export function buildFallbackAgentMessage(
   const partner = 'Shakti Finance NBFC';
   const scheduledHour = getSafeScheduledHour(messageType);
   const channel = getChannel(messageType, m.hasSoundbox);
+  const fest = festivalIn(gap.festivalName, language);
 
   let englishTranslation = '';
   let message = '';
@@ -76,19 +94,19 @@ export function buildFallbackAgentMessage(
     englishTranslation = `${m.ownerName}, ${gap.festivalName} sales are coming in ${gap.daysUntilGap} days. An offer of ${amount} is ready for your stock review from ${partner} (subject to partner approval). Repay ${pct} of daily Paytm QR sales. Total cost ${totalCost}, APR ${apr}. Please review the Key Fact Statement first.`;
     switch (language) {
       case 'Tamil':
-        message = `${m.ownerName}, ${gap.daysUntilGap} நாட்களில் தீபாவளி விற்பனை வருகிறது. ${partner} வழங்கும் ${amount} கடன் விருப்பம் தயாராக உள்ளது (கடன் வழங்குநர் ஒப்புதலுக்கு உட்பட்டது). தினசரி QR விற்பனையில் ${pct} மட்டும் செலுத்துங்கள். மொத்த செலவு ${totalCost}, APR ${apr}. முதலில் முக்கிய விவர அறிக்கையைப் (KFS) பார்க்கவும்.`;
+        message = `${m.ownerName}, ${gap.daysUntilGap} நாட்களில் ${fest} விற்பனை வருகிறது. ${partner} வழங்கும் ${amount} கடன் விருப்பம் தயாராக உள்ளது (கடன் வழங்குநர் ஒப்புதலுக்கு உட்பட்டது). தினசரி QR விற்பனையில் ${pct} மட்டும் செலுத்துங்கள். மொத்த செலவு ${totalCost}, APR ${apr}. முதலில் முக்கிய விவர அறிக்கையைப் (KFS) பார்க்கவும்.`;
         break;
       case 'Hindi':
-        message = `${m.ownerName} जी, ${gap.daysUntilGap} दिनों में दिवाली की बिक्री आ रही है। ${partner} से ${amount} का प्रस्ताव आपके स्टॉक के लिए तैयार है (पार्टनर की मंज़ूरी के अधीन)। रोज़ाना QR बिक्री का केवल ${pct} चुकाएं। कुल लागत ${totalCost}, APR ${apr}। कृपया पहले Key Fact Statement देखें।`;
+        message = `${m.ownerName} जी, ${gap.daysUntilGap} दिनों में ${fest} की बिक्री आ रही है। ${partner} से ${amount} का प्रस्ताव आपके स्टॉक के लिए तैयार है (पार्टनर की मंज़ूरी के अधीन)। रोज़ाना QR बिक्री का केवल ${pct} चुकाएं। कुल लागत ${totalCost}, APR ${apr}। कृपया पहले Key Fact Statement देखें।`;
         break;
       case 'Telugu':
-        message = `${m.ownerName} గారు, ${gap.daysUntilGap} రోజుల్లో దీపావళి అమ్మకాలు రానున్నాయి. ${partner} ద్వారా ${amount} రుణ ప్రతిపాదన సిద్ధంగా ఉంది (భాగస్వామి ఆమోదానికి లోబడి). రోజువారీ QR అమ్మకాలలో ${pct} మాత్రమే చెల్లించండి. మొత్తం ఖర్చు ${totalCost}, APR ${apr}. ముందుగా KFS చూడండి.`;
+        message = `${m.ownerName} గారు, ${gap.daysUntilGap} రోజుల్లో ${fest} అమ్మకాలు రానున్నాయి. ${partner} ద్వారా ${amount} రుణ ప్రతిపాదన సిద్ధంగా ఉంది (భాగస్వామి ఆమోదానికి లోబడి). రోజువారీ QR అమ్మకాలలో ${pct} మాత్రమే చెల్లించండి. మొత్తం ఖర్చు ${totalCost}, APR ${apr}. ముందుగా KFS చూడండి.`;
         break;
       case 'Kannada':
-        message = `${m.ownerName} ಅವರೇ, ${gap.daysUntilGap} ದಿನಗಳಲ್ಲಿ ದೀಪಾವಳಿ ಮಾರಾಟ ಬರುತ್ತಿದೆ. ${partner} ನಿಂದ ${amount} ಸಾಲದ ಪ್ರಸ್ತಾವ ಸಿದ್ಧವಾಗಿದೆ (ಪಾಲುದಾರರ ಅನುಮೋದನೆಗೆ ಒಳಪಟ್ಟಿದೆ). ದಿನನಿತ್ಯದ QR ಮಾರಾಟದ ${pct} ಮಾತ್ರ ಮರುಪಾವತಿಸಿ. ಒಟ್ಟು ವೆಚ್ಚ ${totalCost}, APR ${apr}. ಮೊದಲು KFS ಪರಿಶೀಲಿಸಿ.`;
+        message = `${m.ownerName} ಅವರೇ, ${gap.daysUntilGap} ದಿನಗಳಲ್ಲಿ ${fest} ಮಾರಾಟ ಬರುತ್ತಿದೆ. ${partner} ನಿಂದ ${amount} ಸಾಲದ ಪ್ರಸ್ತಾವ ಸಿದ್ಧವಾಗಿದೆ (ಪಾಲುದಾರರ ಅನುಮೋದನೆಗೆ ಒಳಪಟ್ಟಿದೆ). ದಿನನಿತ್ಯದ QR ಮಾರಾಟದ ${pct} ಮಾತ್ರ ಮರುಪಾವತಿಸಿ. ಒಟ್ಟು ವೆಚ್ಚ ${totalCost}, APR ${apr}. ಮೊದಲು KFS ಪರಿಶೀಲಿಸಿ.`;
         break;
       case 'Marathi':
-        message = `${m.ownerName} जी, ${gap.daysUntilGap} दिवसांत दिवाळीची विक्री सुरू होत आहे. ${partner} कडून ${amount} चा प्रस्ताव तयार आहे (भागीदाराच्या मंजुरीस अधीन). दररोजच्या QR विक्रीतील फक्त ${pct} भरा. एकूण खर्च ${totalCost}, APR ${apr}. कृपया आधी KFS तपासा.`;
+        message = `${m.ownerName} जी, ${gap.daysUntilGap} दिवसांत ${fest}ची विक्री सुरू होत आहे. ${partner} कडून ${amount} चा प्रस्ताव तयार आहे (भागीदाराच्या मंजुरीस अधीन). दररोजच्या QR विक्रीतील फक्त ${pct} भरा. एकूण खर्च ${totalCost}, APR ${apr}. कृपया आधी KFS तपासा.`;
         break;
       default:
         message = englishTranslation;

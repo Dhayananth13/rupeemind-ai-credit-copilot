@@ -112,16 +112,16 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col bg-[#EEF4F5] text-[#0E3B43]">
       {/* Mandatory hackathon prototype disclaimer banner on every screen */}
-      <div className="bg-[#09292F] px-4 py-1.5 text-center text-xs font-medium text-[#D6E8EB]">
+      <div className="bg-[#001F4D] px-4 py-1.5 text-center text-xs font-medium text-[#C9D8F0]">
         Prototype for Paytm Build for India AI Hackathon · synthetic data · not an official Paytm product
       </div>
 
       <div className="flex flex-1">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 flex-col bg-[#0E3B43] text-white lg:flex">
-          <div className="border-b border-[#1D525C] px-5 py-5">
+        <aside className="hidden w-64 shrink-0 flex-col bg-[#002E6E] text-white lg:flex">
+          <div className="border-b border-[#1A4585] px-5 py-5">
             <div className="font-display text-xl font-bold tracking-tight text-white">RupeeMind</div>
-            <div className="mt-1 text-xs text-[#9AC2C7]">AI Credit Copilot for Paytm Merchants</div>
+            <div className="mt-1 text-xs text-[#A9C4EC]">Credit console for Paytm&apos;s lending team</div>
           </div>
 
           <div className="px-4 pt-5">
@@ -146,8 +146,8 @@ export default function App() {
                   onClick={() => setScreen(item.id)}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-[#0F7C7A] text-white'
-                      : 'text-[#C6DEE1] hover:bg-[#16505A] hover:text-white'
+                      ? 'bg-[#00B9F1] text-[#002E6E]'
+                      : 'text-[#C9D8F0] hover:bg-[#0B3F86] hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -158,13 +158,13 @@ export default function App() {
           </nav>
 
           {/* AI ON / OFF Toggle in Sidebar */}
-          <div className="border-t border-[#1D525C] p-4">
+          <div className="border-t border-[#1A4585] p-4">
             <button
               type="button"
               onClick={() => setAiEnabled((v) => !v)}
               className={`flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-xs font-semibold transition-colors ${
                 aiEnabled
-                  ? 'border-[#0F7C7A] bg-[#0B4A4F] text-white'
+                  ? 'border-[#00B9F1] bg-[#0B3F86] text-white'
                   : 'border-[#E4572E] bg-[#4A251A] text-[#FFD9CE]'
               }`}
             >
@@ -175,7 +175,7 @@ export default function App() {
                 <ToggleLeft className="h-5 w-5 text-[#E4572E]" />
               )}
             </button>
-            <p className="mt-2 text-[11px] leading-snug text-[#9AC2C7]">
+            <p className="mt-2 text-[11px] leading-snug text-[#A9C4EC]">
               Toggle OFF to verify today&apos;s journey has no forecast, offer, or flexible repayment.
             </p>
           </div>
@@ -185,14 +185,17 @@ export default function App() {
         {mobileNavOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div className="fixed inset-0 bg-black/45" onClick={() => setMobileNavOpen(false)} />
-            <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-[#0E3B43] text-white shadow-xl">
-              <div className="flex items-center justify-between border-b border-[#1D525C] px-5 py-4">
-                <div className="font-display text-lg font-bold">RupeeMind</div>
+            <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-[#002E6E] text-white shadow-xl">
+              <div className="flex items-center justify-between border-b border-[#1A4585] px-5 py-4">
+                <div>
+                  <div className="font-display text-lg font-bold">RupeeMind</div>
+                  <div className="text-[11px] text-[#A9C4EC]">Credit console for Paytm&apos;s lending team</div>
+                </div>
                 <button
                   type="button"
                   aria-label="Close navigation"
                   onClick={() => setMobileNavOpen(false)}
-                  className="rounded-md p-1 text-[#9AC2C7] hover:bg-[#17505A]"
+                  className="rounded-md p-1 text-[#A9C4EC] hover:bg-[#0B3F86]"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -220,7 +223,7 @@ export default function App() {
                         setMobileNavOpen(false);
                       }}
                       className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium ${
-                        active ? 'bg-[#0F7C7A] text-white' : 'text-[#C6DEE1] hover:bg-[#16505A]'
+                        active ? 'bg-[#00B9F1] text-[#002E6E]' : 'text-[#C9D8F0] hover:bg-[#0B3F86]'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -247,7 +250,7 @@ export default function App() {
                 <Menu className="h-5 w-5" />
               </button>
               <div className="truncate text-sm font-medium text-[#4A686D]">
-                <span className="font-display font-semibold text-[#0E3B43]">RupeeMind</span>
+                <span className="font-display font-semibold text-[#002E6E]">RupeeMind console</span>
                 <span className="mx-2 text-[#B0C5C9]">/</span>
                 <span className="truncate">{NAV_ITEMS.find((n) => n.id === screen)?.label}</span>
               </div>
@@ -268,7 +271,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleStartTour}
-                className="hidden whitespace-nowrap rounded-lg bg-[#0E3B43] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#17505A] sm:inline-flex"
+                className="hidden whitespace-nowrap rounded-lg bg-[#002E6E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#0B3F86] sm:inline-flex"
               >
                 Run judge demo
               </button>

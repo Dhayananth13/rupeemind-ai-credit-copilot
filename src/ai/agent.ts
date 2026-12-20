@@ -8,6 +8,7 @@ import type {
   MerchantLanguage,
 } from '../types.ts';
 import { formatINR } from '../utils/format.ts';
+import { classifyQuestion, limitRequestReply, sanitizeQuestion, validateChatAnswer } from './chatguard.ts';
 
 const GEMINI_TIMEOUT_MS = 15000;
 
@@ -233,13 +234,13 @@ export function buildFallbackChatReply(analysis: MerchantAnalysis, question: str
     if (repayment && repayment.daysPaused > 0) {
       groundedFacts.push(`Slow-week pause triggered on day ${repayment.firstPauseDay} (${repayment.daysPaused} days at 2%)`);
       return {
-        answer: `If your 3-day Paytm QR sales fall more than 30% below forecast, RupeeMind automatically lowers your daily deduction from ${offer.dailyRepayPct}% to 2% so cash stays in your shop. In this simulation, the pause activates around day ${repayment.firstPauseDay} for ${repayment.daysPaused} days, extending tenure by ${repayment.extendedDays} days with zero late penalty.`,
+        answer: `If 2 of the last 3 days of Paytm QR sales run more than 30% below forecast, your daily deduction drops from ${offer.dailyRepayPct}% to 2% so cash stays in your shop, for up to ${offer.pauseCapDays} days per loan. In this simulation, the pause starts around day ${repayment.firstPauseDay} for ${repayment.daysPaused} days, extending tenure by ${repayment.extendedDays} days with no extra cost.`,
         groundedFacts,
         source: 'fallback',
       };
     }
     return {
-      answer: `Your daily deduction moves directly with your QR settlements instead of a fixed EMI. If trailing 3-day sales ever fall more than 30% below forecast, the deduction automatically drops to 2% until sales recover.`,
+      answer: `Your daily deduction moves with your QR settlements instead of a fixed amount. If 2 of the last 3 days run more than 30% below forecast, it drops to 2%, for up to ${offer.pauseCapDays} days per loan.`,
       groundedFacts,
       source: 'fallback',
     };
@@ -416,6 +417,13 @@ export async function askMerchantAgent(
   question: string,
   options?: { disableApi?: boolean }
 ): Promise<MerchantChatReply> {
+  // 1. Treat the merchant's text as untrusted: clean it and cap its length
+  question = sanitizeQuestion(question);
+  // 2. Limit-change or instruction-override requests never reach Gemini
+  const verdict = classifyQuestion(question);
+  if (verdict !== 'ok') {
+    return limitRequestReply(analysis, verdict);
+  }
   if (options?.disableApi) {
     return buildFallbackChatReply(analysis, question);
   }
@@ -456,6 +464,16 @@ export async function askMerchantAgent(
     );
     if (!data?.answer) {
       throw new Error('Empty chat answer');
+    }
+    // 3. Every figure in the answer must match the real offer; otherwise discard it
+    const check = validateChatAnswer(data.answer, analysis);
+    if (!check.ok) {
+      const safe = buildFallbackChatReply(analysis, question);
+      return {
+        ...safe,
+        groundedFacts: [...safe.groundedFacts, `AI answer discarded: ${check.problems.slice(0, 2).join('; ')}`],
+        source: 'guarded',
+      };
     }
     return {
       answer: data.answer,

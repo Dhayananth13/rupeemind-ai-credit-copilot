@@ -306,7 +306,8 @@ export interface DecisionExplanationResult {
 export interface MerchantChatReply {
   answer: string;
   groundedFacts: string[];
-  source: 'live' | 'fallback';
+  /** guarded = blocked by the prompt-injection guard (fixed reply, or Gemini answer failed the check) */
+  source: 'live' | 'fallback' | 'guarded';
 }
 
 export interface SelfTestCheck {

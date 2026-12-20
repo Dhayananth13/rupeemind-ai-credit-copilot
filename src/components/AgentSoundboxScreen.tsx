@@ -35,7 +35,7 @@ const QUICK_QUESTIONS = [
 interface ChatTurn {
   role: 'merchant' | 'agent';
   text: string;
-  source?: 'live' | 'fallback';
+  source?: 'live' | 'fallback' | 'guarded';
   facts?: string[];
 }
 
@@ -351,8 +351,12 @@ export function AgentSoundboxScreen({ analysis, aiEnabled, onTurnAiOn }: AgentSo
                 {turn.text}
                 {turn.source && (
                   <div className="mt-1.5 text-[11px] text-[#6B858A]">
-                    AI: {turn.source}
-                    {turn.facts && turn.facts.length > 0 ? ` · ${turn.facts.slice(0, 2).join(' · ')}` : ''}
+                    {turn.source === 'guarded' ? (
+                      <span className="font-semibold text-[#9A5F0A]">Guarded reply · the chat can't change your limit</span>
+                    ) : (
+                      <>AI: {turn.source}</>
+                    )}
+                    {turn.facts && turn.facts.length > 0 ? ` · ${turn.facts.slice(0, turn.source === 'guarded' ? 3 : 2).join(' · ')}` : ''}
                   </div>
                 )}
               </div>
@@ -374,6 +378,7 @@ export function AgentSoundboxScreen({ analysis, aiEnabled, onTurnAiOn }: AgentSo
           }}
         >
           <input
+            maxLength={500}
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
